@@ -45,11 +45,16 @@
 
             <!-- Left: AVD list -->
             <DockPanel Grid.ColumnSpan="3" Margin="0,0,0,12">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
                     <Button Content="+ New device…" Command="{Binding StartCreateCommand}" Style="{StaticResource Accent}" />
+                    <Button Content="Stop all" Command="{Binding StopAllCommand}"
+                            Visibility="{Binding HasRunning, Converter={StaticResource BoolToVis}}" />
                     <Button Content="Refresh" Command="{Binding ReloadListCommand}" Margin="0" />
                 </StackPanel>
-                <TextBlock Text="Virtual devices" FontSize="28" FontWeight="SemiBold" />
+                <StackPanel>
+                    <TextBlock Text="Virtual devices" FontSize="28" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding RamSummary}" Style="{StaticResource Hint}" FontSize="12" Margin="0,2,0,0" />
+                </StackPanel>
             </DockPanel>
 
             <Grid Grid.Row="1">
@@ -57,17 +62,28 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:AvdRow}">
                             <DockPanel Margin="2,4">
-                                <Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0" Padding="8,4"
-                                        ToolTip="Launch" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                        CommandParameter="{Binding}" Visibility="{Binding CanLaunch, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" />
-                                </Button>
+                                <Grid DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0">
+                                    <Button Padding="8,4" Margin="0"
+                                            ToolTip="Launch" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            CommandParameter="{Binding}" Visibility="{Binding CanLaunch, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" />
+                                    </Button>
+                                    <Button Padding="8,4" Margin="0" IsEnabled="{Binding CanStop}"
+                                            ToolTip="Stop" Command="{Binding DataContext.StopCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            CommandParameter="{Binding}" Visibility="{Binding IsOn, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="&#xE71A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" />
+                                    </Button>
+                                </Grid>
                                 <StackPanel>
                                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="{Binding Subtitle}" FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="▶ Play Store" FontSize="11" Foreground="#43A047" Visibility="{Binding HasPlayStore, Converter={StaticResource BoolToVis}}" />
                                     <TextBlock FontSize="12" Visibility="{Binding IsOn, Converter={StaticResource BoolToVis}}">
                                         <Run Text="●" Foreground="{Binding State, Converter={StaticResource RowStateBrush}, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding StatusText, Mode=OneWay}" />
+                                    </TextBlock>
+                                    <TextBlock FontSize="11" Opacity="0.7" TextTrimming="CharacterEllipsis"
+                                               Visibility="{Binding IsOn, Converter={StaticResource BoolToVis}}">
+                                        <Run Text="{Binding Serial, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding MemoryText, Mode=OneWay}" />
                                     </TextBlock>
                                 </StackPanel>
                             </DockPanel>
@@ -94,18 +110,37 @@
                                 <Run Text="●" Foreground="{Binding Selected.State, Converter={StaticResource RowStateBrush}, Mode=OneWay}" />
                                 <Run Text="{Binding Selected.StatusText, Mode=OneWay}" FontWeight="SemiBold" />
                                 <Run Text="{Binding Selected.Serial, Mode=OneWay, StringFormat='  ·  adb serial: {0}'}" />
+                                <Run Text="{Binding Selected.MemoryText, Mode=OneWay, StringFormat='  ·  {0}'}" />
                             </TextBlock>
                             <StackPanel Style="{StaticResource ButtonRow}">
-                                <Button Command="{Binding LaunchCommand}" CommandParameter="{Binding Selected}" Style="{StaticResource Accent}"
-                                        IsEnabled="{Binding Selected.CanLaunch, FallbackValue=False}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                        <TextBlock Text="Launch" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Content="Cold boot" Command="{Binding ColdBootCommand}" CommandParameter="{Binding Selected}"
-                                        IsEnabled="{Binding Selected.CanLaunch, FallbackValue=False}"
-                                        ToolTip="Start Android from scratch instead of resuming the state saved when the emulator was last closed. Use it if the device misbehaves after a quick boot." />
+                                <!-- Off: Launch / Cold boot -->
+                                <StackPanel Orientation="Horizontal" Visibility="{Binding Selected.CanLaunch, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                    <Button Command="{Binding LaunchCommand}" CommandParameter="{Binding Selected}" Style="{StaticResource Accent}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <TextBlock Text="Launch" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Content="Cold boot" Command="{Binding ColdBootCommand}" CommandParameter="{Binding Selected}"
+                                            ToolTip="Start Android from scratch instead of resuming the state saved when the emulator was last closed. Use it if the device misbehaves after a quick boot." />
+                                </StackPanel>
+                                <!-- On: Stop / Shell -->
+                                <StackPanel Orientation="Horizontal" Visibility="{Binding Selected.IsOn, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                    <Button Command="{Binding StopCommand}" CommandParameter="{Binding Selected}" IsEnabled="{Binding Selected.CanStop}"
+                                            ToolTip="Shut the emulator down cleanly; it saves its state so the next Launch is fast.">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE71A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <TextBlock Text="Stop" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding OpenShellCommand}" CommandParameter="{Binding Selected}" IsEnabled="{Binding Selected.CanShell}"
+                                            ToolTip="Open an interactive adb shell (a Linux command line inside Android) in a new window.">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE756;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <TextBlock Text="Open shell" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
                                 <Button Content="Open folder" Command="{Binding OpenFolderCommand}" />
                                 <Button Content="Delete…" Command="{Binding DeleteCommand}" />
                             </StackPanel>

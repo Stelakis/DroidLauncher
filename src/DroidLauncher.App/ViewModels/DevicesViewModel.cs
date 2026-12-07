@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DroidLauncher.App.Services;
@@ -24,36 +25,46 @@ public sealed partial class AvdRow : ObservableObject
     public string Subtitle => $"{Avd.AndroidVersion} · {Avd.Image?.VariantName ?? "?"}";
     public bool HasPlayStore => Avd.Image?.HasPlayStore == true;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanLaunch), nameof(IsOn))] private RowState _state;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanLaunch), nameof(IsOn), nameof(CanStop), nameof(CanShell))] private RowState _state;
     /// <summary>"Booting Android…", "Running", …; empty when off.</summary>
     [ObservableProperty] private string _statusText = "";
     /// <summary>adb serial (emulator-5554) when we know it.</summary>
-    [ObservableProperty] private string? _serial;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanShell))] private string? _serial;
+    /// <summary>"2.3 GB RAM in use" while running.</summary>
+    [ObservableProperty] private string _memoryText = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanStop))] private bool _isStopping;
 
     public bool CanLaunch => State == RowState.Off;
     public bool IsOn => State != RowState.Off;
+    public bool CanStop => IsOn && !IsStopping;
+    public bool CanShell => State == RowState.Running && Serial is not null;
 
-    public void Apply(EmulatorSession? session, bool runningOutside)
+    /// <param name="session">Our own launch of this AVD, if any.</param>
+    /// <param name="running">What the process scan found, if it's running (whoever started it).</param>
+    public void Apply(EmulatorSession? session, RunningEmulator? running)
     {
+        session = running?.Session ?? session;
         if (session is { IsActive: true })
         {
             State = session.State == EmulatorState.Running ? RowState.Running : RowState.Starting;
-            StatusText = session.StatusText;
+            StatusText = IsStopping ? "Stopping…" : session.StatusText;
             Serial = session.Serial;
         }
-        else if (runningOutside)
+        else if (running is not null)
         {
             // Started by another program (or before DroidLauncher was restarted): we see the process, not the boot.
             State = RowState.Running;
-            StatusText = "Running";
-            Serial = null;
+            StatusText = IsStopping ? "Stopping…" : "Running";
+            Serial = running.Serial;
         }
         else
         {
             State = RowState.Off;
             StatusText = "";
             Serial = null;
+            IsStopping = false;
         }
+        MemoryText = running is { MemoryMb: > 0 } ? $"{RamCheck.Gb(running.MemoryMb)} RAM in use" : "";
     }
 }
 
@@ -98,6 +109,51 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
         _env = env;
         _emulators = emulators;
         _emulators.SessionChanged += OnSessionChanged;
+
+        // Emulators can be closed (or started) outside the app at any time, so look again every few seconds.
+        // A DispatcherTimer ticks on the UI thread; the slow part (WMI, adb) runs on a background thread.
+        _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        _refreshTimer.Tick += async (_, _) => await RefreshRunningAsync();
+    }
+
+    // ───────────── Running emulators: status, RAM ─────────────
+
+    private readonly DispatcherTimer _refreshTimer;
+    private IReadOnlyList<RunningEmulator> _running = [];
+    private bool _refreshing;
+
+    /// <summary>"2 running · emulators use 5.1 GB · 7.9 GB of 15.9 GB free".</summary>
+    [ObservableProperty] private string _ramSummary = "";
+    [ObservableProperty] private bool _hasRunning;
+
+    private RunningEmulator? RunningOf(string avdName) =>
+        _running.FirstOrDefault(r => r.AvdName.Equals(avdName, StringComparison.OrdinalIgnoreCase));
+
+    private async Task RefreshRunningAsync()
+    {
+        if (_refreshing) return;
+        _refreshing = true;
+        try
+        {
+            _running = await _emulators.GetRunningAsync();
+            foreach (var row in Avds) row.Apply(_emulators.GetSession(row.Avd.Name), RunningOf(row.Avd.Name));
+            UpdateRamSummary();
+        }
+        catch (Exception ex)
+        {
+            Log.Write(LogLevel.Debug, "app", $"Refreshing running emulators failed: {ex.Message}");
+        }
+        finally { _refreshing = false; }
+    }
+
+    private void UpdateRamSummary()
+    {
+        var free = $"{RamCheck.Gb(SystemInfo.AvailableRamMb)} of {RamCheck.Gb(SystemInfo.TotalRamMb)} RAM free";
+        var count = _running.Count;
+        HasRunning = count > 0;
+        RamSummary = count == 0
+            ? $"No emulators running  ·  {free}"
+            : $"{count} running  ·  emulators use {RamCheck.Gb(_running.Sum(r => r.MemoryMb))}  ·  {free}";
     }
 
     // ───────────── Launch ─────────────
@@ -114,14 +170,82 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
         if (row is null) return;
         try
         {
+            // RAM warning: hw.ramSize of this device vs. what Windows has free right now.
+            var deviceRam = AvdSettings.ReadFrom(AvdConfigFile.Load(row.Avd.ConfigPath)).RamMb;
+            var warning = RamCheck.Evaluate(deviceRam, SystemInfo.AvailableRamMb, _running.Count);
+            if (warning is not null && !Dialogs.Confirm("Low memory", $"{warning}\n\nLaunch \"{row.Title}\" anyway?"))
+                return;
+
             var session = _emulators.Launch(row.Avd, mode);
-            row.Apply(session, false);
+            row.Apply(session, null);
         }
         catch (Exception ex)
         {
             Log.Error($"Launching {row.Avd.Name} failed", ex);
             Dialogs.ShowError(ErrorTranslator.ToUserMessage(ex));
-            ReloadList(); // maybe it was running already: show that
+            _ = RefreshRunningAsync(); // maybe it was running already: show that
+        }
+    }
+
+    // ───────────── Stop / shell ─────────────
+
+    // AllowConcurrentExecutions: stopping one emulator (up to 30 s) must not block the Stop button of another.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task StopAsync(AvdRow? row)
+    {
+        row ??= Selected;
+        if (row is null || !row.CanStop) return;
+        var stopped = await StopOneAsync(row);
+        if (!stopped && Dialogs.Confirm("Emulator not responding",
+                $"\"{row.Title}\" did not shut down.\n\nForce it to close? Anything not saved inside Android is lost, " +
+                "and the next launch will be a full (cold) boot."))
+            _emulators.ForceStop(row.Avd.Name);
+        await RefreshRunningAsync();
+    }
+
+    [RelayCommand]
+    private async Task StopAllAsync()
+    {
+        var rows = Avds.Where(r => r.CanStop).ToList();
+        if (rows.Count == 0) return;
+        if (!Dialogs.Confirm("Stop all", $"Stop all {rows.Count} running emulators?")) return;
+
+        var results = await Task.WhenAll(rows.Select(async r => (Row: r, Stopped: await StopOneAsync(r))));
+        var stuck = results.Where(x => !x.Stopped).Select(x => x.Row).ToList();
+        if (stuck.Count > 0 && Dialogs.Confirm("Emulators not responding",
+                $"These did not shut down:\n\n{string.Join("\n", stuck.Select(r => "• " + r.Title))}\n\nForce them to close? Unsaved state is lost."))
+            foreach (var r in stuck) _emulators.ForceStop(r.Avd.Name);
+        await RefreshRunningAsync();
+    }
+
+    private async Task<bool> StopOneAsync(AvdRow row)
+    {
+        row.IsStopping = true;
+        row.StatusText = "Stopping…";
+        try
+        {
+            return await _emulators.StopAsync(row.Avd.Name);
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Stopping {row.Avd.Name} failed", ex);
+            return false;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenShell(AvdRow? row)
+    {
+        row ??= Selected;
+        if (row?.Serial is null) return;
+        try
+        {
+            _emulators.OpenShell(row.Avd.Name, row.Serial);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Opening the shell failed", ex);
+            Dialogs.ShowError(ErrorTranslator.ToUserMessage(ex));
         }
     }
 
@@ -131,15 +255,17 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
         Application.Current?.Dispatcher.BeginInvoke(() =>
         {
             var row = Avds.FirstOrDefault(r => r.Avd.Name.Equals(session.AvdName, StringComparison.OrdinalIgnoreCase));
-            row?.Apply(session, false);
+            row?.Apply(session, session.IsActive ? RunningOf(session.AvdName) : null);
             if (session.State == EmulatorState.Failed && session.ErrorMessage is not null)
                 Dialogs.ShowError($"\"{row?.Title ?? session.AvdName}\" could not start.\n\n{session.ErrorMessage}");
+            if (!session.IsActive) _ = RefreshRunningAsync();
         });
     }
 
     public Task OnActivatedAsync()
     {
         ReloadList();
+        _refreshTimer.Start();
         return Task.CompletedTask;
     }
 
@@ -147,15 +273,15 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
     private void ReloadList(string? select = null)
     {
         var keep = select ?? Selected?.Avd.Name;
-        var running = _repo.RunningAvdNames();
         Avds.Clear();
         foreach (var a in _repo.List())
         {
             var row = new AvdRow(a);
-            row.Apply(_emulators.GetSession(a.Name), running.Contains(a.Name));
+            row.Apply(_emulators.GetSession(a.Name), RunningOf(a.Name));
             Avds.Add(row);
         }
         Selected = Avds.FirstOrDefault(r => r.Avd.Name == keep) ?? Avds.FirstOrDefault();
+        _ = RefreshRunningAsync();
     }
 
     partial void OnSelectedChanged(AvdRow? value)
