@@ -56,18 +56,42 @@ public sealed class AppLog : IDisposable
 
     private void WriteFileLoop()
     {
+        StreamWriter? writer = null;
+        string? currentFile = null;
+        bool reportedFailure = false;
+
         foreach (var e in _fileQueue.GetConsumingEnumerable())
         {
             try
             {
                 var file = Path.Combine(LogDirectory, $"{e.Time:yyyy-MM-dd}.log");
-                File.AppendAllText(file, $"{e.Time:HH:mm:ss.fff} [{e.Level,-10}] {e.Source}: {e.Message}{Environment.NewLine}", Encoding.UTF8);
+                if (file != currentFile) // first entry, or the date changed at midnight
+                {
+                    writer?.Dispose();
+                    // FileShare.ReadWrite: other programs (and a second DroidLauncher) may read or append at the same time.
+                    var stream = new FileStream(file, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+                    writer = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true };
+                    currentFile = file;
+                }
+                writer!.WriteLine($"{e.Time:HH:mm:ss.fff} [{e.Level,-10}] {e.Source}: {e.Message}");
+                reportedFailure = false;
             }
-            catch
+            catch (Exception ex)
             {
-                // Logging must never crash the app (e.g. disk full / file locked).
+                // Logging must never crash the app, but it mustn't fail silently either:
+                // tell the log panel once (UI only, since the file is what's broken).
+                writer?.Dispose();
+                writer = null;
+                currentFile = null;
+                if (!reportedFailure)
+                {
+                    reportedFailure = true;
+                    EntryWritten?.Invoke(new LogEntry(DateTime.Now, LogLevel.Warning, "app",
+                        $"Could not write the log file in {LogDirectory}: {ex.Message}"));
+                }
             }
         }
+        writer?.Dispose();
     }
 
     public void Dispose()
