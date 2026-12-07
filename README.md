@@ -1,4 +1,4 @@
-# DroidLauncher
+﻿# DroidLauncher
 
 A Windows desktop manager and launcher for the **official Android Emulator**. It is a friendly front end for
 Google's own SDK tools (`sdkmanager`, `avdmanager`, `emulator.exe`, `adb`). It does **not** contain an emulator of its own.
@@ -21,8 +21,8 @@ Google's own SDK tools (`sdkmanager`, `avdmanager`, `emulator.exe`, `adb`). It d
 ### Turning on hardware acceleration (AMD)
 
 1. **BIOS/UEFI:** reboot, enter setup (usually `Del` or `F2`), enable **SVM Mode** (often under
-   *Advanced → CPU Configuration*; on MSI boards under *OC → Advanced CPU Configuration*).
-2. **WHPX:** Start → *Turn Windows features on or off* → tick **Windows Hypervisor Platform** → OK → restart.
+   *Advanced â†’ CPU Configuration*; on MSI boards under *OC â†’ Advanced CPU Configuration*).
+2. **WHPX:** Start â†’ *Turn Windows features on or off* â†’ tick **Windows Hypervisor Platform** â†’ OK â†’ restart.
    Or in an **admin** PowerShell:
    ```powershell
    Enable-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform -All
@@ -35,8 +35,8 @@ asks for confirmation first, and Windows then shows its own administrator prompt
 ## Build & run
 
 ```powershell
-git clone <this repo>
-cd emulator
+git clone https://github.com/<your-user>/DroidLauncher.git
+cd DroidLauncher
 dotnet build
 dotnet run --project src/DroidLauncher.App
 dotnet test
@@ -53,18 +53,18 @@ This creates two files in `dist\`:
 
 | File | What it is |
 |---|---|
-| `DroidLauncher-Setup-<version>.exe` | **The installer** (recommended for users). Lets you pick *Install for me only* (no admin rights, `%LOCALAPPDATA%\Programs\DroidLauncher`) or *for all users* (admin, `C:\Program Files\DroidLauncher`). Adds a Start menu shortcut, an optional desktop shortcut, an *Uninstall DroidLauncher* shortcut and an entry in Settings → Apps. Running the same Setup file again on a PC where DroidLauncher is installed asks: *Update / reinstall*, *Uninstall* or *Cancel*. Uninstalling asks whether to also delete DroidLauncher's settings and logs. Virtual devices, the SDK and screenshots are never touched. |
+| `DroidLauncher-Setup-<version>.exe` | **The installer** (recommended for users). Lets you pick *Install for me only* (no admin rights, `%LOCALAPPDATA%\Programs\DroidLauncher`) or *for all users* (admin, `C:\Program Files\DroidLauncher`). Adds a Start menu shortcut, an optional desktop shortcut, an *Uninstall DroidLauncher* shortcut and an entry in Settings â†’ Apps. Running the same Setup file again on a PC where DroidLauncher is installed asks: *Update / reinstall*, *Uninstall* or *Cancel*. Uninstalling asks whether to also delete DroidLauncher's settings and logs. Virtual devices, the SDK and screenshots are never touched. |
 | `DroidLauncher.exe` | Portable version: one self-contained file with the .NET runtime inside. Copy it anywhere and run it. |
 
 Neither needs .NET installed. The first start takes a few seconds longer, because the exe unpacks WPF's native
 libraries to a cache folder. The installer script is `installer/DroidLauncher.iss` (Inno Setup 6). The version comes
-from `<Version>` in `DroidLauncher.App.csproj`. The icon is `src/DroidLauncher.App/Assets/app.ico` (16–256 px).
+from `<Version>` in `DroidLauncher.App.csproj`. The icon is `src/DroidLauncher.App/Assets/app.ico` (16â€“256 px).
 
 Silent install (for scripts): `DroidLauncher-Setup-<version>.exe /VERYSILENT /CURRENTUSER`.
 
 ## Setup flow (Phase 0)
 
-1. **Java**: detected from settings, `JAVA_HOME`, common install folders (Microsoft, Adoptium, Zulu, …),
+1. **Java**: detected from settings, `JAVA_HOME`, common install folders (Microsoft, Adoptium, Zulu, â€¦),
    Android Studio's bundled JBR, or `PATH`.
 2. **Android SDK**: detected from settings, `ANDROID_SDK_ROOT`, `ANDROID_HOME`, or `%LOCALAPPDATA%\Android\Sdk`.
    If missing, **Install / repair SDK** will:
@@ -79,8 +79,8 @@ Silent install (for scripts): `DroidLauncher-Setup-<version>.exe /VERYSILENT /CU
    If the SDK is at a drive root, the Setup page offers to move the SDK folders into a proper one.
 
    **Command-line Tools 24+ and the Android CLI:** from version 24, `sdkmanager` is deprecated and is only
-   a wrapper around Google's new **Android CLI** (`cmdline-tools\latest\bin\android.exe`, `android sdk …`).
-   DroidLauncher detects it and calls `android.exe --no-metrics sdk install …` directly (no usage statistics
+   a wrapper around Google's new **Android CLI** (`cmdline-tools\latest\bin\android.exe`, `android sdk â€¦`).
+   DroidLauncher detects it and calls `android.exe --no-metrics sdk install â€¦` directly (no usage statistics
    are sent). The Android CLI no longer asks y/N per license, so DroidLauncher shows the
    [Android SDK Terms](https://developer.android.com/studio/terms) once and installs only after you click
    **I agree**. With older Command-line Tools, the classic `sdkmanager --licenses` flow is used, with every
@@ -98,9 +98,9 @@ Silent install (for scripts): `DroidLauncher-Setup-<version>.exe /VERYSILENT /CU
 
   | Variant | Google apps | Play Store | ARM-only apps | `adb root` |
   |---|---|---|---|---|
-  | Default (AOSP) | – | – | ✘ (no ARM translation) | ✔ (userdebug build) |
-  | Google APIs | Play services | – | ✔ (Android 11+) | ✔ (userdebug build) |
-  | Google Play | Play services | ✔ | ✔ (Android 11+) | ✘ (production "user" build) |
+  | Default (AOSP) | â€“ | â€“ | âœ˜ (no ARM translation) | âœ” (userdebug build) |
+  | Google APIs | Play services | â€“ | âœ” (Android 11+) | âœ” (userdebug build) |
+  | Google Play | Play services | âœ” | âœ” (Android 11+) | âœ˜ (production "user" build) |
 
   Many phone apps (Chrome, most games) contain native code only for ARM CPUs. An x86_64 emulator runs them only if
   the image includes Google's ARM-to-x86 translator. Check with `adb shell getprop ro.product.cpu.abilist`:
@@ -112,13 +112,13 @@ Silent install (for scripts): `DroidLauncher-Setup-<version>.exe /VERYSILENT /CU
 
 ## Virtual devices (Phase 1)
 
-- **New device…**: choose an installed Android version, a device model from `avdmanager list device`
+- **New deviceâ€¦**: choose an installed Android version, a device model from `avdmanager list device`
   (phones/tablets by default; TV/Wear/Automotive optional), a name, and the hardware
   (RAM, VM heap, storage, SD card, CPU cores, GPU mode, orientation). The AVD is created with
-  `avdmanager create avd -n … -k … -d …`. Screen size and density come from the device model.
+  `avdmanager create avd -n â€¦ -k â€¦ -d â€¦`. Screen size and density come from the device model.
 - **Settings editor** for each AVD: everything above plus resolution, density and device frame (skin).
   It edits the AVD's `config.ini` **safely**: unknown keys and comments are preserved, a timestamped
-  `config.ini.bak-…` backup is written before every save (the newest 10 are kept), and the file is replaced
+  `config.ini.bak-â€¦` backup is written before every save (the newest 10 are kept), and the file is replaced
   atomically. Values are validated against this PC (RAM, CPU cores), and editing a running AVD is refused.
 - Changing the SD card size recreates `sdcard.img` with the emulator's `mksdcard` tool (after a warning,
   because the old card's files are lost).
@@ -129,31 +129,31 @@ Silent install (for scripts): `DroidLauncher-Setup-<version>.exe /VERYSILENT /CU
 
 ## Launching (Phase 2)
 
-- **Launch** (or the ▶ button in the list) starts the official emulator:
+- **Launch** (or the â–¶ button in the list) starts the official emulator:
   `emulator.exe -avd NAME -port P -no-metrics`. All hardware settings come from the AVD's `config.ini`.
 - **Quick boot vs. cold boot:** *Launch* resumes the state the emulator saved when it was last closed, which takes
   seconds. The very first start is always a full boot. *Cold boot* adds `-no-snapshot-load` and starts Android from scratch.
-- **Ports:** every emulator uses an even *console* port and the next odd *adb* port (5554/5555, 5556/5557, …).
+- **Ports:** every emulator uses an even *console* port and the next odd *adb* port (5554/5555, 5556/5557, â€¦).
   DroidLauncher picks the first free pair itself, so it knows the adb serial (`emulator-5554`) from the start.
 - **Boot progress:** every 2 s it asks `adb -s emulator-P shell getprop sys.boot_completed`:
-  *Starting emulator…* (adb can't see it yet) → *Booting Android…* (connected, not ready) → *Running* (`1`).
+  *Starting emulatorâ€¦* (adb can't see it yet) â†’ *Booting Androidâ€¦* (connected, not ready) â†’ *Running* (`1`).
 - The emulator's output streams into the log panel. If it quits before Android has booted, its last lines are
   turned into a readable message (no hardware acceleration, not enough disk space, missing system image, graphics
-  failure, …), and the raw output stays in the log.
+  failure, â€¦), and the raw output stays in the log.
 - **Half-booted quick-boot states are discarded.** The emulator saves its state (`snapshots\default_boot`) every
   time it exits, even when Android hadn't finished booting, for example if it's stopped or closed during the first
   boot. Such a state can make the next quick boot hang ("Failed to load snapshot"). So if an emulator exits before
   reaching *Running*, DroidLauncher deletes the state written during that run, and the next launch is a full boot.
   An older, good state is never touched.
 - **Stuck boots are pointed out:** if Android hasn't answered adb after 3 minutes, or 90 s after a failed snapshot
-  load, the device shows *Not responding … Stop it, then use Cold boot*.
+  load, the device shows *Not responding â€¦ Stop it, then use Cold boot*.
 - Emulators keep running when you close DroidLauncher; it finds them again when you reopen it.
 
 ## Running several emulators (Phase 3)
 
 ![Virtual devices](docs/screenshots/03-virtual-devices.png)
 
-- **Several devices at once:** each gets its own port pair (5554/5555, 5556/5557, …), up to 16.
+- **Several devices at once:** each gets its own port pair (5554/5555, 5556/5557, â€¦), up to 16.
   To run the *same* device twice you'd need the emulator's `-read-only` mode; that isn't offered (yet).
 - **Detection:** every 4 s the page lists emulator processes through WMI (`emulator.exe` and its engine
   `qemu-system-x86_64.exe`, matched by `-avd NAME` on their command line), with their memory use. Emulators started
@@ -176,18 +176,18 @@ Silent install (for scripts): `DroidLauncher-Setup-<version>.exe /VERYSILENT /CU
 ## Installing apps (Phase 4)
 
 Drag files onto the **Virtual devices** page, either onto a device in the list or anywhere on the page. You can
-also click **Install APK…** on a running device. An overlay tells you where the files will go, or why they can't be
+also click **Install APKâ€¦** on a running device. An overlay tells you where the files will go, or why they can't be
 installed (no device running, still booting, not an app file). Dropping anywhere on the page installs on the
 selected device if it runs, otherwise on the only running device.
 
 | You drop | What happens |
 |---|---|
 | one `.apk` | `adb install -r app.apk` (`-r` = update if already installed, keeping its data) |
-| several `.apk` parts of one app (`base.apk`, `split_config.*.apk`, …) or a folder of them | `adb install-multiple -r …`: all parts in one step. Of the CPU-specific parts (`config.arm64_v8a`, `config.x86_64`, …) only the best one for the emulator (`ro.product.cpu.abilist`) is sent |
+| several `.apk` parts of one app (`base.apk`, `split_config.*.apk`, â€¦) or a folder of them | `adb install-multiple -r â€¦`: all parts in one step. Of the CPU-specific parts (`config.arm64_v8a`, `config.x86_64`, â€¦) only the best one for the emulator (`ro.product.cpu.abilist`) is sent |
 | several unrelated `.apk` files | DroidLauncher asks whether they're one split app or separate apps |
 | `.xapk` | unpacked to a temp folder, APK(s) from its `manifest.json` installed as above, `.obb` game data copied with `adb push` to `/sdcard/Android/obb/<package>/`, temp folder deleted |
 
-When Android refuses an app, the `INSTALL_FAILED_…` code is explained in plain words. If there's a fix, you're asked first:
+When Android refuses an app, the `INSTALL_FAILED_â€¦` code is explained in plain words. If there's a fix, you're asked first:
 
 | Code | Offered fix |
 |---|---|
@@ -211,7 +211,7 @@ their thumbnail, date and size:
   as the device's RAM. It runs `adb emu avd snapshot save NAME` through the emulator console.
 - **Load**: the running device jumps back to the snapshot (about 3 s). Everything since is lost. A snapshot only loads
   with the same device settings, system image and emulator version it was saved with.
-- **Delete…**: works while the device runs (through the console) or is stopped (the folder is removed).
+- **Deleteâ€¦**: works while the device runs (through the console) or is stopped (the folder is removed).
 - The **quick-boot state** (`default_boot`) is the snapshot the emulator saves automatically when it closes; it's
   what *Launch* resumes from. You can delete it while the device is stopped (the next launch is then a cold boot).
 
@@ -237,13 +237,13 @@ Settings page). *Show in folder* opens Explorer with the file selected.
 
 Managing a device:
 
-- **Rename…** changes the name shown (`avd.ini.displayname` in config.ini), like Android Studio. The device's ID and
+- **Renameâ€¦** changes the name shown (`avd.ini.displayname` in config.ini), like Android Studio. The device's ID and
   folder stay the same on purpose. `avdmanager move -r` could rename those too, but snapshots store the folder's
   full path, and after such a rename none of them would load anymore.
-- **Duplicate…** (device stopped) copies the folder to a new AVD with the same settings, apps and data, and writes
+- **Duplicateâ€¦** (device stopped) copies the folder to a new AVD with the same settings, apps and data, and writes
   its `NAME.ini` pointer file. Snapshots and the files the emulator rewrites on each launch aren't copied. The disk
   overlays (`*.qcow2`) name their base file relatively, so the copy is fully independent.
-- **Wipe data…** (device stopped) is a factory reset. It deletes the snapshots (they belong to the old data), then
+- **Wipe dataâ€¦** (device stopped) is a factory reset. It deletes the snapshots (they belong to the old data), then
   launches with `emulator -wipe-data`, which resets the user data partition to the system image's factory state.
 
 ## Settings (Phase 6)
@@ -270,7 +270,7 @@ Managing a device:
 ## Architecture
 
 ```
-src/DroidLauncher.Core   ← all SDK logic, no UI (testable)
+src/DroidLauncher.Core   â† all SDK logic, no UI (testable)
   Processes/  ProcessRunner (async, live output, .bat quoting), InteractiveProcess (prompts)
   Sdk/        SdkLocator, JdkLocator, SdkEnvironment, SdkBootstrapper, SdkManagerService, LicenseService
   Accel/      AccelerationChecker
@@ -282,8 +282,8 @@ src/DroidLauncher.Core   ← all SDK logic, no UI (testable)
   Media/      CaptureService (screencap, screenrecord)
   Settings/   SettingsStore (settings.json), EmulatorWindowTheme
   Logging/ Errors/
-src/DroidLauncher.App    ← WPF, MVVM (CommunityToolkit.Mvvm), DI
-tests/DroidLauncher.Core.Tests ← parser + real-process tests
+src/DroidLauncher.App    â† WPF, MVVM (CommunityToolkit.Mvvm), DI
+tests/DroidLauncher.Core.Tests â† parser + real-process tests
 ```
 
 Every SDK tool is started by `ProcessRunner` and awaited asynchronously, so the UI never blocks.
