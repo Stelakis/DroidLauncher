@@ -11,7 +11,14 @@
     <Version>0.1.0</Version>
     <!-- WPF's Fluent theme (ThemeMode, light/dark following Windows) is still flagged "experimental" (WPF0001). -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <!-- Icon of DroidLauncher.exe in Explorer, the taskbar and Alt+Tab. -->
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Embedded in the exe, so windows can use it as their title-bar icon (pack://…/Assets/app.ico). -->
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\DroidLauncher.Core\DroidLauncher.Core.csproj" />
