@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Windows;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DroidLauncher.App.Services;
@@ -79,8 +79,13 @@ public sealed partial class SetupViewModel : BusyViewModel
 
         if (_env.Sdk is { } sdk)
         {
-            SdkFolder.Set(CheckState.Ok, $"{sdk.Root}  (found via {sdk.Origin})");
-            CmdlineTools.Set(sdk.HasCmdlineTools ? CheckState.Ok : CheckState.Error, sdk.HasCmdlineTools ? sdk.SdkManager! : "Not installed");
+            var problem = SdkLocator.ValidateSdkPath(sdk.Root);
+            SdkFolder.Set(problem is null ? CheckState.Ok : CheckState.Error,
+                problem is null ? $"{sdk.Root}  (found via {sdk.Origin})" : $"{problem} Click \"Install / repair SDK…\" to fix this.");
+            CmdlineTools.Set(sdk.HasCmdlineTools ? CheckState.Ok : CheckState.Error,
+                !sdk.HasCmdlineTools ? "Not installed"
+                : sdk.AndroidCli is not null ? $"{Path.GetDirectoryName(sdk.SdkManager)}  (includes the new Android CLI)"
+                : sdk.SdkManager!);
             PlatformTools.Set(sdk.HasPlatformTools ? CheckState.Ok : CheckState.Error, sdk.HasPlatformTools ? sdk.Adb! : "Not installed");
             Emulator.Set(sdk.HasEmulator ? CheckState.Ok : CheckState.Error, sdk.HasEmulator ? sdk.Emulator! : "Not installed");
         }
@@ -90,14 +95,21 @@ public sealed partial class SetupViewModel : BusyViewModel
             foreach (var c in new[] { CmdlineTools, PlatformTools, Emulator }) c.Set(CheckState.Error, "Not installed");
         }
 
-        Licenses.Set(_licenses.IsMainLicenseAccepted() ? CheckState.Ok : CheckState.Warning,
-            _licenses.IsMainLicenseAccepted() ? "Android SDK license accepted" : "Not accepted yet");
+        var accepted = _licenses.IsMainLicenseAccepted();
+        Licenses.Set(accepted ? CheckState.Ok : CheckState.Warning, (accepted, _licenses.UsesTermsConsent) switch
+        {
+            (true, true) => $"Android SDK Terms accepted on {_settings.Settings.SdkTermsAcceptedUtc!.Value.ToLocalTime():d}",
+            (true, false) => "Android SDK license accepted",
+            (false, true) => "Not accepted yet. The new Android CLI uses one set of Android SDK Terms instead of per-package licenses.",
+            (false, false) => "Not accepted yet",
+        });
 
         UpdateReady();
     }
 
     private void UpdateReady() =>
-        IsReady = _env.Jdk is not null && _env.Sdk?.IsComplete == true && Licenses.State == CheckState.Ok && Hypervisor.State == CheckState.Ok;
+        IsReady = _env.Jdk is not null && _env.Sdk?.IsComplete == true && SdkFolder.State == CheckState.Ok
+                  && Licenses.State == CheckState.Ok && Hypervisor.State == CheckState.Ok;
 
     [RelayCommand]
     private Task RefreshAsync() => RunBusyAsync("Checking your system…", async (ct, _) =>
@@ -174,6 +186,10 @@ public sealed partial class SetupViewModel : BusyViewModel
         if (_env.Jdk is null)
             throw new DroidLauncherException("Java is needed first: install it (or choose a JDK folder) in the Java section above.");
 
+        // 0. The SDK must live in its own folder (not E:\ etc.). Offer to move existing components.
+        if (!FixSdkLocation())
+            return;
+
         var root = _env.SdkRootOrDefault;
         var missing = MissingPackages();
         if (_env.Sdk?.HasCmdlineTools == true && missing.Count == 0)
@@ -198,13 +214,13 @@ public sealed partial class SetupViewModel : BusyViewModel
             RefreshLocalChecks();
         }
 
-        // 2. Licenses, with your explicit acceptance
+        // 2. Licenses / terms, with your explicit acceptance
         if (!_licenses.IsMainLicenseAccepted())
         {
-            progress.Report(new(null, "Waiting for you to review the SDK licenses…"));
+            progress.Report(new(null, "Waiting for you to review the SDK license terms…"));
             await ReviewLicensesCoreAsync(ct);
             if (!_licenses.IsMainLicenseAccepted())
-                throw new DroidLauncherException("The Android SDK license wasn't accepted, so Platform-Tools and the Emulator can't be installed.");
+                throw new DroidLauncherException("The Android SDK terms weren't accepted, so Platform-Tools and the Emulator can't be installed.");
         }
 
         // 3. platform-tools + emulator through sdkmanager
@@ -228,11 +244,47 @@ public sealed partial class SetupViewModel : BusyViewModel
         return list;
     }
 
+    /// <summary>
+    /// If the SDK folder is unusable (drive root, non-ASCII path), propose a proper folder and move the
+    /// SDK components there, after asking. Returns false if you said no.
+    /// </summary>
+    private bool FixSdkLocation()
+    {
+        var current = _env.SdkRootOrDefault;
+        var problem = SdkLocator.ValidateSdkPath(current);
+        if (problem is null) return true;
+
+        var suggestion = SdkLocator.SuggestSdkPath(current);
+        if (SdkLocator.ValidateSdkPath(suggestion) is not null) suggestion = SdkLocator.DefaultInstallPath;
+        var movable = Directory.Exists(current) ? SdkRelocator.FindMovable(current, suggestion) : [];
+
+        var message = $"{problem}\n\nUse this folder instead?\n\n  {suggestion}\n";
+        if (movable.Count > 0)
+            message += $"\nThese SDK folders will be moved there (nothing else is touched):\n" +
+                       string.Join("\n", movable.Select(m => $"  • {Path.Combine(current, m)}")) + "\n";
+        if (!Dialogs.Confirm("SDK folder", message))
+            return false;
+
+        if (movable.Count > 0) SdkRelocator.Move(current, suggestion, movable, Log);
+        else Directory.CreateDirectory(suggestion);
+
+        _settings.Settings.SdkPath = suggestion;
+        _settings.Save();
+        Log.Info($"SDK folder set to {suggestion}");
+        RefreshLocalChecks();
+        return true;
+    }
+
     [RelayCommand]
     private void ChooseSdkFolder()
     {
         var folder = Dialogs.PickFolder("Select an existing Android SDK folder, or an empty folder to install into", _env.SdkRootOrDefault);
         if (folder is null) return;
+        if (SdkLocator.ValidateSdkPath(folder) is { } problem)
+        {
+            Dialogs.ShowError(problem);
+            return;
+        }
         _settings.Settings.SdkPath = folder;
         _settings.Save();
         Log.Info($"SDK folder set to {folder}");
@@ -256,6 +308,16 @@ public sealed partial class SetupViewModel : BusyViewModel
 
     private async Task<LicenseReviewResult> ReviewLicensesCoreAsync(CancellationToken ct)
     {
+        if (_licenses.UsesTermsConsent)
+        {
+            // New Android CLI: one set of terms, asked by DroidLauncher itself.
+            var agreed = Dialogs.ShowSdkTerms();
+            if (agreed) _licenses.AcceptTerms();
+            else Log.Warn("Android SDK Terms declined.");
+            RefreshLocalChecks();
+            return new LicenseReviewResult(agreed ? 1 : 0, agreed ? 0 : 1, AllAlreadyAccepted: false);
+        }
+
         // The callback runs once per license; the dialog blocks until you click Accept or Decline.
         var result = await _licenses.ReviewAsync(license => Task.FromResult(Dialogs.ShowLicense(license)), ct);
         Log.Info($"Licenses: {result.Accepted} accepted, {result.Declined} declined.");

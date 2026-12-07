@@ -10,15 +10,17 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <StackPanel>
-            <TextBlock x:Name="Header" FontSize="18" FontWeight="SemiBold" />
-            <TextBlock Margin="0,4,0,8" TextWrapping="Wrap" Opacity="0.8"
-                       Text="Please read the license below. sdkmanager will only receive &quot;yes&quot; if you click Accept." />
+            <TextBlock x:Name="Header" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock x:Name="Intro" Margin="0,4,0,8" TextWrapping="Wrap" Opacity="0.8" />
+            <TextBlock x:Name="LinkLine" Margin="0,0,0,8" Visibility="Collapsed">
+                <Hyperlink x:Name="Link" RequestNavigate="Link_RequestNavigate"><Run x:Name="LinkText" /></Hyperlink>
+            </TextBlock>
         </StackPanel>
         <TextBox x:Name="Body" Grid.Row="1" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas"
                  VerticalScrollBarVisibility="Auto" AcceptsReturn="True" />
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
             <Button Content="Decline" MinWidth="100" Margin="0,0,8,0" IsCancel="True" Click="Decline_Click" />
-            <Button Content="Accept" MinWidth="100" Style="{DynamicResource AccentButtonStyle}" Click="Accept_Click" />
+            <Button x:Name="AcceptButton" Content="Accept" MinWidth="100" Style="{DynamicResource AccentButtonStyle}" Click="Accept_Click" />
         </StackPanel>
     </Grid>
 </Window>

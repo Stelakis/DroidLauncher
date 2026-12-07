@@ -9,6 +9,11 @@ public sealed class AppSettings
     public string? SdkPath { get; set; }
     /// <summary>JDK home chosen by the user (overrides JAVA_HOME).</summary>
     public string? JdkPath { get; set; }
+    /// <summary>
+    /// When you clicked "I agree" to the Android SDK Terms in DroidLauncher. The new Android CLI
+    /// no longer asks for each license, so DroidLauncher asks once itself before installing anything.
+    /// </summary>
+    public DateTime? SdkTermsAcceptedUtc { get; set; }
     /// <summary>"System", "Light" or "Dark".</summary>
     public string Theme { get; set; } = "System";
 }

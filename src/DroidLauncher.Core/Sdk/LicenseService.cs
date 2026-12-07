@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using DroidLauncher.Core.Errors;
 using DroidLauncher.Core.Logging;
 using DroidLauncher.Core.Processes;
+using DroidLauncher.Core.Settings;
 
 namespace DroidLauncher.Core.Sdk;
 
@@ -17,20 +18,40 @@ public sealed record LicenseReviewResult(int Accepted, int Declined, bool AllAlr
 /// </summary>
 public sealed partial class LicenseService
 {
+    public const string TermsUrl = "https://developer.android.com/studio/terms";
+
     private readonly ProcessRunner _runner;
     private readonly SdkEnvironment _env;
+    private readonly SettingsStore _settings;
     private readonly AppLog _log;
 
-    public LicenseService(ProcessRunner runner, SdkEnvironment env, AppLog log)
+    public LicenseService(ProcessRunner runner, SdkEnvironment env, SettingsStore settings, AppLog log)
     {
         _runner = runner;
         _env = env;
+        _settings = settings;
         _log = log;
     }
 
-    /// <summary>Quick check without running Java: has the main SDK license ever been accepted?</summary>
-    public bool IsMainLicenseAccepted() =>
-        _env.Sdk is { } sdk && File.Exists(Path.Combine(sdk.Root, "licenses", "android-sdk-license"));
+    /// <summary>
+    /// Command-line Tools 24+ (Android CLI) no longer ask y/N per license: by using the tools you agree to
+    /// the Android SDK Terms. So DroidLauncher shows those terms and asks you once (<see cref="AcceptTerms"/>).
+    /// Older tools use the classic interactive flow (<see cref="ReviewAsync"/>).
+    /// </summary>
+    public bool UsesTermsConsent => _env.UsesAndroidCli;
+
+    /// <summary>Quick check without running anything: are the licenses accepted?</summary>
+    public bool IsMainLicenseAccepted() => UsesTermsConsent
+        ? _settings.Settings.SdkTermsAcceptedUtc is not null
+        : _env.Sdk is { } sdk && File.Exists(Path.Combine(sdk.Root, "licenses", "android-sdk-license"));
+
+    /// <summary>Records that you clicked "I agree" on the Android SDK Terms.</summary>
+    public void AcceptTerms()
+    {
+        _settings.Settings.SdkTermsAcceptedUtc = DateTime.UtcNow;
+        _settings.Save();
+        _log.Info($"Android SDK Terms ({TermsUrl}) accepted by the user.");
+    }
 
     public async Task<LicenseReviewResult> ReviewAsync(Func<SdkLicense, Task<bool>> askUser, CancellationToken ct)
     {

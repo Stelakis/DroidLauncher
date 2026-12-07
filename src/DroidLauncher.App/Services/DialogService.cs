@@ -15,6 +15,8 @@ public interface IDialogService
     void ShowInfo(string message);
     bool Confirm(string title, string message);
     bool ShowLicense(SdkLicense license);
+    /// <summary>Shows the Android SDK Terms (new Android CLI). True = "I agree".</summary>
+    bool ShowSdkTerms();
     string? PickFolder(string title, string? initialDirectory = null);
 }
 
@@ -38,6 +40,19 @@ public sealed class DialogService : IDialogService
 
     public bool ShowLicense(SdkLicense license) => OnUi(() =>
         new LicenseWindow(license) { Owner = Owner }.ShowDialog() == true);
+
+    public bool ShowSdkTerms() => OnUi(() => new LicenseWindow(
+        header: "Android SDK Terms and License Agreement",
+        intro: "The Android SDK tools are licensed by Google. Using them to install packages means you agree to these terms. " +
+               "Please open and read the full text before agreeing.",
+        body:
+            "Full terms: " + LicenseService.TermsUrl + "\n\n" +
+            "• The SDK packages (Platform-Tools, Emulator, system images, …) are downloaded from Google and are covered by these terms.\n" +
+            "• Some system images (e.g. Google Play images) contain Google apps and may come with additional Google terms.\n" +
+            "• DroidLauncher runs Google's Android CLI with --no-metrics, so no usage statistics are sent to Google.\n\n" +
+            "DroidLauncher remembers your answer. You can review the terms again from the Setup page.",
+        url: LicenseService.TermsUrl,
+        acceptText: "I agree") { Owner = Owner }.ShowDialog() == true);
 
     public string? PickFolder(string title, string? initialDirectory = null) => OnUi(() =>
     {
