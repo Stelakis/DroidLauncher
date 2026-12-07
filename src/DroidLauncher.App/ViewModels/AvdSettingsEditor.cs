@@ -36,6 +36,9 @@ public sealed partial class AvdSettingsEditor : ObservableObject
     [ObservableProperty] private string _skin = NoSkin;
     [ObservableProperty] private bool _hardwareKeyboard;
 
+    /// <summary>Set when the emulator gives this device more RAM than configured (see RamEstimate).</summary>
+    [ObservableProperty] private string? _ramNote;
+
     [ObservableProperty] private string _problems = "";
     public bool HasProblems => Problems.Length > 0;
 
@@ -84,7 +87,7 @@ public sealed partial class AvdSettingsEditor : ObservableObject
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (e.PropertyName is not (nameof(Problems) or nameof(HasProblems))) Validate();
+        if (e.PropertyName is not (nameof(Problems) or nameof(HasProblems) or nameof(RamNote))) Validate();
     }
 
     private void Validate()

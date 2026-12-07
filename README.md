@@ -145,8 +145,13 @@ dotnet test
 - **Open shell** opens `adb -s emulator-P shell` (a Linux command line inside Android) in its own console window.
   Type `exit` to close it.
 - **RAM:** the header shows how much RAM the emulators use and how much is free. Before a launch, DroidLauncher
-  compares the device's RAM + ~1.5 GB emulator overhead (measured: a 2 GB Pixel 7 used 3.4 GB) with the free RAM,
-  and warns you if it's tight or not enough. You can still launch anyway.
+  compares the device's real RAM + ~1 GB emulator overhead with the free RAM, and warns you if it's tight or not
+  enough. You can still launch anyway.
+  "Real RAM" matters: the emulator raises `hw.ramSize` to a minimum of its own per system image. On this PC,
+  Android 16 Default went from 2048 to 2560 MB and Android 17 Google Play from 2048 to 4096 MB. No file states that
+  minimum, but the emulator writes the values it really used to `NAME.avd\hardware-qemu.ini` at every launch.
+  DroidLauncher uses that, or for a never-launched device what devices with the same image got, and the
+  settings page tells you when your setting is below it.
 
 ## Installing apps (Phase 4)
 

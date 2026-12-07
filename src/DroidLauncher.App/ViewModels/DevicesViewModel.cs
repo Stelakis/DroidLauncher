@@ -174,9 +174,9 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
         if (row is null) return;
         try
         {
-            // RAM warning: hw.ramSize of this device vs. what Windows has free right now.
-            var deviceRam = AvdSettings.ReadFrom(AvdConfigFile.Load(row.Avd.ConfigPath)).RamMb;
-            var warning = RamCheck.Evaluate(deviceRam, SystemInfo.AvailableRamMb, _running.Count);
+            // RAM warning: what this device will really use (the emulator may raise hw.ramSize) vs. what's free now.
+            var ram = RamEstimate.For(row.Avd, Avds.Select(r => r.Avd));
+            var warning = RamCheck.Evaluate(ram, SystemInfo.AvailableRamMb, _running.Count);
             if (warning is not null && !Dialogs.Confirm("Low memory", $"{warning}\n\nLaunch \"{row.Title}\" anyway?"))
                 return;
 
@@ -445,6 +445,14 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
     partial void OnSelectedChanged(AvdRow? value)
     {
         Editor = value is null ? null : new AvdSettingsEditor(AvdSettings.ReadFrom(AvdConfigFile.Load(value.Avd.ConfigPath)), _env.Sdk?.Root);
+        if (value is not null && Editor is not null)
+        {
+            var ram = RamEstimate.For(value.Avd, Avds.Select(r => r.Avd));
+            Editor.RamNote = ram.IsRaised
+                ? $"ⓘ The emulator actually gives this device {ram.EffectiveMb} MB: it raises RAM to a minimum for this system image ({ram.Source}). " +
+                  $"Values below {ram.EffectiveMb} MB have no effect."
+                : null;
+        }
         if (value is not null) IsCreating = false;
     }
 
