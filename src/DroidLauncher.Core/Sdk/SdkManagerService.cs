@@ -34,7 +34,8 @@ public sealed partial class SdkManagerService
         if (_env.UsesAndroidCli)
         {
             exe = _env.AndroidCliPath;
-            args = [.. _env.AndroidCliBaseArgs, "sdk", "install", "--no-downgrade", .. packages];
+            // The Android CLI writes package paths with '/' ("system-images/android-36/google_apis/x86_64").
+            args = [.. _env.AndroidCliBaseArgs, "sdk", "install", "--no-downgrade", .. packages.Select(p => p.Replace(';', '/'))];
             options = _env.CreateOptions("android");
         }
         else
@@ -78,7 +79,7 @@ public sealed partial class SdkManagerService
         ThrowIfInvalidSdkPath();
         progress.Report(new(null, "Uninstalling…"));
         var (exe, args, source) = _env.UsesAndroidCli
-            ? (_env.AndroidCliPath, new List<string>([.. _env.AndroidCliBaseArgs, "sdk", "remove", .. packages]), "android")
+            ? (_env.AndroidCliPath, new List<string>([.. _env.AndroidCliBaseArgs, "sdk", "remove", .. packages.Select(p => p.Replace(';', '/'))]), "android")
             : (_env.SdkManagerPath, new List<string>([$"--sdk_root={_env.SdkRootOrDefault}", "--uninstall", .. packages]), "sdkmanager");
 
         var result = await _runner.RunAsync(exe, args, _env.CreateOptions(source), ct);
