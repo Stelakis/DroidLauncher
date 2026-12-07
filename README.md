@@ -216,4 +216,5 @@ Output streams live into the log panel. Errors show a one-sentence message, and 
 - [x] Phase 3: multiple instances, ports, stop/shell, RAM warning
 - [x] Phase 4: APK drag & drop (apk, split APKs, xapk + OBB), install error explanations and retries
 - [ ] Phase 5: snapshots, root
-- [ ] Phase 6: screenshot/record, wipe/duplicate/rename, theme setting
+- [ ] Phase 6: screenshot/record, wipe/duplicate/rename, theme setting (incl. emulator window theme:
+  `HKCU\Software\Android Open Source Project\Emulator\set\theme`, DWORD 0 = light, 1 = dark)
