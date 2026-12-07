@@ -53,7 +53,7 @@ This creates two files in `dist\`:
 
 | File | What it is |
 |---|---|
-| `DroidLauncher-Setup-<version>.exe` | **The installer** (recommended for users). Lets you pick *Install for me only* (no admin rights, `%LOCALAPPDATA%\Programs\DroidLauncher`) or *for all users* (admin, `C:\Program Files\DroidLauncher`). Adds a Start menu shortcut, an optional desktop shortcut and an uninstaller in Settings → Apps. Uninstalling asks whether to also delete DroidLauncher's settings and logs. Virtual devices, the SDK and screenshots are never touched. |
+| `DroidLauncher-Setup-<version>.exe` | **The installer** (recommended for users). Lets you pick *Install for me only* (no admin rights, `%LOCALAPPDATA%\Programs\DroidLauncher`) or *for all users* (admin, `C:\Program Files\DroidLauncher`). Adds a Start menu shortcut, an optional desktop shortcut, an *Uninstall DroidLauncher* shortcut and an entry in Settings → Apps. Running the same Setup file again on a PC where DroidLauncher is installed asks: *Update / reinstall*, *Uninstall* or *Cancel*. Uninstalling asks whether to also delete DroidLauncher's settings and logs. Virtual devices, the SDK and screenshots are never touched. |
 | `DroidLauncher.exe` | Portable version: one self-contained file with the .NET runtime inside. Copy it anywhere and run it. |
 
 Neither needs .NET installed. The first start takes a few seconds longer, because the exe unpacks WPF's native

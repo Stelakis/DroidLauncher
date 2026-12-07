@@ -56,11 +56,56 @@ Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion isreadme
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+Name: "{autoprograms}\Uninstall {#AppName}"; Filename: "{uninstallexe}"; IconFilename: "{app}\{#AppExe}"
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+const
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F2C8E14-3B7A-4C55-9E0D-8A41D2B7C9F3}_is1';
+
+// Where an existing installation registered its uninstaller: per-user (HKCU) or all users (HKLM, 64-bit view).
+function ExistingUninstaller(var Version: String): String;
+begin
+  Result := '';
+  Version := '';
+  if not RegQueryStringValue(HKCU, UninstallKey, 'UninstallString', Result) then
+    RegQueryStringValue(HKLM64, UninstallKey, 'UninstallString', Result);
+  if not RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion', Version) then
+    RegQueryStringValue(HKLM64, UninstallKey, 'DisplayVersion', Version);
+  Result := RemoveQuotes(Result);
+  if (Result <> '') and not FileExists(Result) then Result := '';
+end;
+
+// The same Setup file installs and uninstalls: if DroidLauncher is already installed, ask what to do.
+function InitializeSetup(): Boolean;
+var
+  Uninstaller, Version: String;
+  Labels: TArrayOfString;
+  Choice, Code: Integer;
+begin
+  Result := True;
+  Uninstaller := ExistingUninstaller(Version);
+  if (Uninstaller = '') or WizardSilent then Exit; // silent runs just install/update
+
+  SetArrayLength(Labels, 2);
+  Labels[0] := 'Update / reinstall'#10'Install {#AppName} {#AppVersion} over the current version. Your settings are kept.';
+  Labels[1] := 'Uninstall'#10'Remove {#AppName} from this PC.';
+  Choice := TaskDialogMsgBox('{#AppName} ' + Version + ' is already installed.',
+    'What do you want to do?', mbConfirmation, MB_YESNOCANCEL, Labels, 0);
+
+  if Choice = IDNO then
+  begin
+    // ShellExec (not Exec), so Windows can ask for admin rights if it was installed for all users.
+    if not ShellExec('', Uninstaller, '', '', SW_SHOW, ewNoWait, Code) then
+      MsgBox('The uninstaller could not be started: ' + SysErrorMessage(Code), mbError, MB_OK);
+    Result := False;
+  end
+  else if Choice = IDCANCEL then
+    Result := False;
+end;
+
 // After uninstalling: offer to remove DroidLauncher's own data (settings.json and logs).
 // Silent uninstalls (/SILENT, /VERYSILENT) keep them.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
