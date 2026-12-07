@@ -49,6 +49,18 @@ public sealed class SdkEnvironment
         return o;
     }
 
+    /// <summary>True for Command-line Tools 24+, where package management goes through android.exe.</summary>
+    public bool UsesAndroidCli => Sdk?.AndroidCli is not null;
+
+    public string AndroidCliPath => Sdk?.AndroidCli ?? throw Missing("Android CLI (Command-line Tools 24+)");
+
+    /// <summary>
+    /// Common arguments for every android.exe call:
+    ///   --no-metrics  → don't send usage statistics to Google (privacy-friendly default)
+    ///   --sdk=…       → which SDK folder to manage
+    /// </summary>
+    public IEnumerable<string> AndroidCliBaseArgs => ["--no-metrics", $"--sdk={SdkRootOrDefault}"];
+
     // These throw a friendly error when a tool is missing, so callers don't need null checks.
     public string SdkManagerPath => RequireJava(Sdk?.SdkManager ?? throw Missing("Android SDK Command-line Tools"));
     public string AvdManagerPath => RequireJava(Sdk?.AvdManager ?? throw Missing("Android SDK Command-line Tools"));
