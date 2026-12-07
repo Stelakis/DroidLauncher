@@ -70,6 +70,8 @@ public sealed class AccelerationChecker
             Emulator = emu,
         };
         BuildAdvice(status);
+        _log.Info($"Acceleration: BIOS virtualization={firmware?.ToString() ?? "unknown"}, Windows hypervisor running={hypervisor}, " +
+                  $"AEHD installed={aehd}, emulator check={(emu is null ? "not run (emulator not installed)" : $"code {emu.Code}: {emu.Message}")}");
         return status;
     }
 
