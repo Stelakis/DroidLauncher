@@ -203,11 +203,47 @@ Snapshots live in `NAME.avd\snapshots\<name>\` (`snapshot.pb`, `ram.bin`, `textu
 (`userdebug` builds). **Google Play** images are `user` builds like a real phone, and the card says so instead. This
 doesn't root apps on the device (there is no `su` for apps).
 
+## Screenshots, recordings and managing devices (Phase 6)
+
+While a device runs, its card has two more buttons:
+
+- **Screenshot** saves a PNG of the device's screen: `adb shell screencap -p` on the device, then `adb pull`.
+- **Record screen** / **Stop recording** saves an MP4 video with Android's own `screenrecord` (at most 3 minutes,
+  Android's limit; it stops by itself then). *Stop* sends `pkill -INT screenrecord`, which is like pressing Ctrl+C:
+  screenrecord finishes the file properly. Just killing `adb` on the PC would leave a broken video.
+
+Files are named `DEVICE_yyyyMMdd_HHmmss.png/.mp4` and go to `Pictures\DroidLauncher` (you can change this on the
+Settings page). *Show in folder* opens Explorer with the file selected.
+
+Managing a device:
+
+- **Rename…** changes the name shown (`avd.ini.displayname` in config.ini), like Android Studio. The device's ID and
+  folder stay the same on purpose. `avdmanager move -r` could rename those too, but snapshots store the folder's
+  full path, and after such a rename none of them would load anymore.
+- **Duplicate…** (device stopped) copies the folder to a new AVD with the same settings, apps and data, and writes
+  its `NAME.ini` pointer file. Snapshots and the files the emulator rewrites on each launch aren't copied. The disk
+  overlays (`*.qcow2`) name their base file relatively, so the copy is fully independent.
+- **Wipe data…** (device stopped) is a factory reset. It deletes the snapshots (they belong to the old data), then
+  launches with `emulator -wipe-data`, which resets the user data partition to the system image's factory state.
+
+## Settings (Phase 6)
+
+![Settings](docs/screenshots/04-settings.png)
+
+- **DroidLauncher**: Follow Windows / Light / Dark (WPF's Fluent theme switches immediately).
+- **Emulator windows**: the emulator draws its own toolbar and Extended Controls and keeps their theme in
+  `HKCU\Software\Android Open Source Project\Emulator\set\theme` (DWORD, 0 = light, 1 = dark). The default,
+  *Leave as is*, never touches it. With *Follow Windows*, *Light* or *Dark*, DroidLauncher writes that value just
+  before each launch, and only if it's different. It doesn't change Android's own dark mode.
+- **Screenshots and recordings** folder.
+- Everything is saved to `settings.json` as soon as you change it.
+
 ## Where things are stored
 
 | Path | Contents |
 |---|---|
-| `%APPDATA%\DroidLauncher\settings.json` | Chosen SDK/JDK paths, theme |
+| `%APPDATA%\DroidLauncher\settings.json` | Chosen SDK/JDK paths, app theme, emulator window theme, capture folder |
+| `%USERPROFILE%\Pictures\DroidLauncher` | Screenshots and screen recordings (default) |
 | `%LOCALAPPDATA%\DroidLauncher\logs\yyyy-MM-dd.log` | Full log, including stack traces |
 | `%LOCALAPPDATA%\Android\Sdk` | Default SDK location |
 
@@ -220,9 +256,12 @@ src/DroidLauncher.Core   ← all SDK logic, no UI (testable)
   Accel/      AccelerationChecker
   Images/ Avd/  system images, avdmanager, config.ini editing
   Emulator/   EmulatorService (launch + boot tracking), EmulatorPorts, EmulatorErrorTranslator
-  Adb/        AdbService
+  Adb/        AdbService, RootService
   Apps/       InstallPlanner (apk/split/xapk), AppInstaller, InstallErrors
-  Logging/ Errors/ Settings/
+  Snapshots/  SnapshotService
+  Media/      CaptureService (screencap, screenrecord)
+  Settings/   SettingsStore (settings.json), EmulatorWindowTheme
+  Logging/ Errors/
 src/DroidLauncher.App    ← WPF, MVVM (CommunityToolkit.Mvvm), DI
 tests/DroidLauncher.Core.Tests ← parser + real-process tests
 ```
@@ -238,5 +277,4 @@ Output streams live into the log panel. Errors show a one-sentence message, and 
 - [x] Phase 3: multiple instances, ports, stop/shell, RAM warning
 - [x] Phase 4: APK drag & drop (apk, split APKs, xapk + OBB), install error explanations and retries
 - [x] Phase 5: snapshots (save/load/delete, quick-boot state), adb root on Default/Google APIs images
-- [ ] Phase 6: screenshot/record, wipe/duplicate/rename, theme setting (incl. emulator window theme:
-  `HKCU\Software\Android Open Source Project\Emulator\set\theme`, DWORD 0 = light, 1 = dark)
+- [x] Phase 6: screenshot/record, wipe/duplicate/rename, Settings page (app theme, emulator window theme, capture folder)
