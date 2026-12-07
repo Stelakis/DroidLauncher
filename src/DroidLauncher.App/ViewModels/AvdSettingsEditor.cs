@@ -34,6 +34,7 @@ public sealed partial class AvdSettingsEditor : ObservableObject
     [ObservableProperty] private GpuOption _gpu = GpuOptions[0];
     [ObservableProperty] private bool _landscape;
     [ObservableProperty] private string _skin = NoSkin;
+    [ObservableProperty] private bool _hardwareKeyboard;
 
     [ObservableProperty] private string _problems = "";
     public bool HasProblems => Problems.Length > 0;
@@ -59,6 +60,7 @@ public sealed partial class AvdSettingsEditor : ObservableObject
         _gpu = GpuOptions.First(g => g.Mode == s.Gpu);
         _landscape = s.Landscape;
         _skin = s.Skin ?? NoSkin;
+        _hardwareKeyboard = s.HardwareKeyboard;
         Validate();
     }
 
@@ -75,6 +77,7 @@ public sealed partial class AvdSettingsEditor : ObservableObject
         Gpu = Gpu.Mode,
         Landscape = Landscape,
         Skin = Skin == NoSkin ? null : Skin,
+        HardwareKeyboard = HardwareKeyboard,
     };
 
     // CommunityToolkit calls OnPropertyChanged for every generated property; re-validate on each change.

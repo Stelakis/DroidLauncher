@@ -168,6 +168,19 @@ public sealed class AvdConfigFileTests : IDisposable
         Assert.Equal(changed, AvdSettings.ReadFrom(c));
     }
 
+    [Fact]
+    public void Hardware_keyboard_is_on_for_new_devices_and_round_trips()
+    {
+        Assert.True(new AvdSettings().HardwareKeyboard);
+
+        var c = AvdConfigFile.FromText(Path.Combine(_dir, "config.ini"), "hw.keyboard=no\nhw.ramSize=2048\n");
+        Assert.False(AvdSettings.ReadFrom(c).HardwareKeyboard); // what avdmanager writes for a Pixel profile
+
+        (AvdSettings.ReadFrom(c) with { HardwareKeyboard = true }).WriteTo(c, null);
+        Assert.Equal("yes", c.Get("hw.keyboard"));
+        Assert.True(AvdSettings.ReadFrom(c).HardwareKeyboard);
+    }
+
     [Theory]
     [InlineData("2048", 2048)]
     [InlineData("2048M", 2048)]

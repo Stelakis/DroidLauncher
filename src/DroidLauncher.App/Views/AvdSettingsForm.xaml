@@ -33,7 +33,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
-                <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
             </Grid.RowDefinitions>
 
             <TextBlock Text="RAM" Style="{StaticResource Label}" />
@@ -75,6 +75,10 @@
                 <RadioButton Content="Portrait" IsChecked="{Binding Landscape, Converter={StaticResource InverseBool}}" Margin="0,0,16,0" />
                 <RadioButton Content="Landscape" IsChecked="{Binding Landscape}" />
             </StackPanel>
+
+            <TextBlock Grid.Row="7" Text="Keyboard" Style="{StaticResource Label}" />
+            <CheckBox Grid.Row="7" Grid.Column="1" IsChecked="{Binding HardwareKeyboard}" Margin="0,3"
+                      Content="Use your PC keyboard to type in Android (off = only the on-screen keyboard works)" />
         </Grid>
 
         <!-- Screen (hidden while creating: it comes from the device profile) -->

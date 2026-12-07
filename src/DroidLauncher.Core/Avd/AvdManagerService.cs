@@ -91,6 +91,7 @@ public sealed partial class AvdManagerService
             CpuCores = settings.CpuCores,
             Gpu = settings.Gpu,
             Landscape = settings.Landscape,
+            HardwareKeyboard = settings.HardwareKeyboard, // profile says "no" for phones; we want the PC keyboard
         };
         final.WriteTo(config, _env.Sdk?.Root);
         config.Set("avd.ini.displayname", name.Replace('_', ' '));

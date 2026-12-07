@@ -99,6 +99,9 @@ dotnet test
 - Changing the SD card size recreates `sdcard.img` with the emulator's `mksdcard` tool (after a warning,
   because the old card's files are lost).
 - Custom skins: put skin folders into `<SDK>\skins` and pick them in the editor.
+- **PC keyboard:** `avdmanager` copies `hw.keyboard=no` from phone profiles (a Pixel has no physical keyboard),
+  and then the emulator ignores your keyboard. DroidLauncher sets `hw.keyboard=yes` on new devices (as Android Studio
+  does). For older devices, tick *Keyboard* in the settings editor.
 
 ## Launching (Phase 2)
 

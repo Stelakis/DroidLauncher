@@ -19,6 +19,9 @@ public enum GpuMode { Auto, Host, SwiftShaderIndirect }
 ///   hw.gpu.mode              auto | host | swiftshader_indirect
 ///   hw.initialOrientation    portrait | landscape
 ///   skin.name / skin.path    device frame or "WIDTHxHEIGHT"
+///   hw.keyboard              yes = your PC keyboard types into Android. avdmanager copies "no" from phone
+///                            profiles (a Pixel has no physical keyboard), which makes the emulator ignore
+///                            key presses; Android Studio overrides it to "yes", and so do we.
 /// </summary>
 public sealed partial record AvdSettings
 {
@@ -34,6 +37,7 @@ public sealed partial record AvdSettings
     public bool Landscape { get; init; }
     /// <summary>Folder name of a skin (device frame) in &lt;sdk&gt;\skins, or null for "no frame".</summary>
     public string? Skin { get; init; }
+    public bool HardwareKeyboard { get; init; } = true;
 
     public static AvdSettings ReadFrom(AvdConfigFile c)
     {
@@ -59,6 +63,7 @@ public sealed partial record AvdSettings
                 _ => GpuMode.Auto,
             },
             Landscape = string.Equals(c.Get("hw.initialOrientation"), "landscape", StringComparison.OrdinalIgnoreCase),
+            HardwareKeyboard = string.Equals(c.Get("hw.keyboard"), "yes", StringComparison.OrdinalIgnoreCase),
             Skin = skinName is null || ResolutionSkin().IsMatch(skinName) || c.Get("skin.path") is null or "_no_skin" ? null : skinName,
         };
     }
@@ -86,6 +91,7 @@ public sealed partial record AvdSettings
         c.Set("hw.gpu.enabled", "yes");
         c.Set("hw.gpu.mode", Gpu switch { GpuMode.Host => "host", GpuMode.SwiftShaderIndirect => "swiftshader_indirect", _ => "auto" });
         c.Set("hw.initialOrientation", Landscape ? "landscape" : "portrait");
+        c.Set("hw.keyboard", HardwareKeyboard ? "yes" : "no");
 
         if (Skin is not null && sdkRoot is not null)
         {
