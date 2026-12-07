@@ -10,7 +10,7 @@
     <RootNamespace>DroidLauncher.App</RootNamespace>
     <Version>0.1.0</Version>
     <!-- Shown in the exe's Properties → Details in Explorer. -->
-    <Copyright>Copyright (c) 2026 Stelios. MIT License.</Copyright>
+    <Copyright>Copyright (c) 2026 Stelios Kaltsidis. MIT License.</Copyright>
     <!-- WPF's Fluent theme (ThemeMode, light/dark following Windows) is still flagged "experimental" (WPF0001). -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <!-- Icon of DroidLauncher.exe in Explorer, the taskbar and Alt+Tab. -->
