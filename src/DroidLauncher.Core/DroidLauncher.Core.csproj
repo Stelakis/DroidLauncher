@@ -1,0 +1,22 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Core = all logic that talks to the Android SDK tools. No WPF in here,
+    so it can be unit-tested and reasoned about without a UI.
+    It targets net10.0-windows because it uses Windows-only APIs (WMI, Win32 memory info).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DroidLauncher.Core.Tests" />
+  </ItemGroup>
+
+</Project>
