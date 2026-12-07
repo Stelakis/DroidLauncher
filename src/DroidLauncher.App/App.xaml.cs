@@ -11,6 +11,7 @@ using DroidLauncher.Core.Avd;
 using DroidLauncher.Core.Images;
 using DroidLauncher.Core.Errors;
 using DroidLauncher.Core.Logging;
+using DroidLauncher.Core.Media;
 using DroidLauncher.Core.Processes;
 using DroidLauncher.Core.Sdk;
 using DroidLauncher.Core.Settings;
@@ -60,6 +61,7 @@ public partial class App : Application
         services.AddSingleton<AppInstaller>();
         services.AddSingleton<SnapshotService>();
         services.AddSingleton<RootService>();
+        services.AddSingleton<CaptureService>();
 
         // UI
         services.AddSingleton<IDialogService, DialogService>();
@@ -67,6 +69,7 @@ public partial class App : Application
         services.AddSingleton<SetupViewModel>();
         services.AddSingleton<ImagesViewModel>();
         services.AddSingleton<DevicesViewModel>();
+        services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
 
@@ -76,6 +79,9 @@ public partial class App : Application
         _services.GetRequiredService<LogViewModel>(); // subscribe the log panel before the first message
         InstallGlobalErrorHandlers(log);
         log.Info($"DroidLauncher {typeof(App).Assembly.GetName().Version} starting. Log files: {log.LogDirectory}");
+
+        // Light/dark as chosen on the Settings page (App.xaml starts with "System").
+        SettingsViewModel.ApplyAppTheme(_services.GetRequiredService<SettingsStore>().Settings.Theme);
 
         var window = _services.GetRequiredService<MainWindow>();
         MainWindow = window;

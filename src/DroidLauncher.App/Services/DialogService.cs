@@ -20,6 +20,8 @@ public interface IDialogService
     string? PickFolder(string title, string? initialDirectory = null);
     /// <summary>Multi-select file picker; empty if cancelled. <paramref name="filter"/> like "APK files|*.apk;*.xapk".</summary>
     IReadOnlyList<string> PickFiles(string title, string filter);
+    /// <summary>Asks for a line of text; <paramref name="validate"/> returns null when it's fine. Null if cancelled.</summary>
+    string? AskText(string title, string prompt, string initial, Func<string, string?> validate);
 }
 
 public sealed class DialogService : IDialogService
@@ -67,6 +69,12 @@ public sealed class DialogService : IDialogService
     {
         var dialog = new OpenFileDialog { Title = title, Filter = filter, Multiselect = true };
         return dialog.ShowDialog(Owner) == true ? dialog.FileNames : (IReadOnlyList<string>)[];
+    });
+
+    public string? AskText(string title, string prompt, string initial, Func<string, string?> validate) => OnUi(() =>
+    {
+        var w = new InputWindow(title, prompt, initial, validate) { Owner = Owner };
+        return w.ShowDialog() == true ? w.Value : null;
     });
 
     // Dialogs must be shown on the UI thread; this makes the service safe to call from anywhere.

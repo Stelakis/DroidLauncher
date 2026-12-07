@@ -129,6 +129,8 @@
                                     </Button>
                                     <Button Content="Cold boot" Command="{Binding ColdBootCommand}" CommandParameter="{Binding Selected}"
                                             ToolTip="Start Android from scratch instead of resuming the state saved when the emulator was last closed. Use it if the device misbehaves after a quick boot." />
+                                    <Button Content="Wipe data…" Command="{Binding WipeDataCommand}"
+                                            ToolTip="Factory reset: delete all apps and data inside Android, then start with a full boot (emulator -wipe-data)." />
                                 </StackPanel>
                                 <!-- On: Stop / Shell -->
                                 <StackPanel Orientation="Horizontal" Visibility="{Binding Selected.IsOn, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
@@ -154,6 +156,43 @@
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
+                            </StackPanel>
+
+                            <!-- Running: screenshot / screen recording -->
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding Selected.IsOn, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                <Button Command="{Binding ScreenshotCommand}" CommandParameter="{Binding Selected}" IsEnabled="{Binding Selected.CanShell}"
+                                        ToolTip="Save a PNG of the device's screen (adb shell screencap).">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE722;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <TextBlock Text="Screenshot" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Command="{Binding ToggleRecordingCommand}" CommandParameter="{Binding Selected}" IsEnabled="{Binding Selected.CanShell}"
+                                        Visibility="{Binding Selected.IsRecording, Converter={StaticResource InverseBoolToVis}, FallbackValue=Visible}"
+                                        ToolTip="Record the device's screen to an MP4 video (adb shell screenrecord, at most 3 minutes).">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE714;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <TextBlock Text="Record screen" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Command="{Binding ToggleRecordingCommand}" CommandParameter="{Binding Selected}"
+                                        Visibility="{Binding Selected.IsRecording, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE71A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="#E84A4F" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <TextBlock Text="Stop recording" />
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock Text="{Binding Selected.RecordingText}" Foreground="#E84A4F" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,0" />
+                            </StackPanel>
+                            <TextBlock FontSize="12" Margin="0,6,0,0" Visibility="{Binding LastCaptureText, Converter={StaticResource NullToCollapsed}}">
+                                <Run Text="{Binding LastCaptureText, Mode=OneWay}" /><Run Text="  " /><Hyperlink Command="{Binding ShowLastCaptureCommand}">Show in folder</Hyperlink>
+                            </TextBlock>
+
+                            <!-- Manage -->
+                            <StackPanel Style="{StaticResource ButtonRow}">
+                                <Button Content="Rename…" Command="{Binding RenameCommand}" ToolTip="Change the name shown for this device." />
+                                <Button Content="Duplicate…" Command="{Binding DuplicateCommand}" IsEnabled="{Binding Selected.CanLaunch, FallbackValue=False}"
+                                        ToolTip="Copy this device (settings, apps and data) to a new one. Stop it first." />
                                 <Button Content="Open folder" Command="{Binding OpenFolderCommand}" />
                                 <Button Content="Delete…" Command="{Binding DeleteCommand}" />
                             </StackPanel>

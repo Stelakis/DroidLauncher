@@ -27,16 +27,17 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private NavItem? _selectedTop;
     [ObservableProperty] private NavItem? _selectedBottom;
 
-    public MainViewModel(LogViewModel log, SetupViewModel setup, ImagesViewModel images, DevicesViewModel devices)
+    public MainViewModel(LogViewModel log, SetupViewModel setup, ImagesViewModel images, DevicesViewModel devices, SettingsViewModel settings)
     {
         Log = log;
         Setup = setup;
         NavItems.Add(new NavItem("Virtual devices", "", devices));  // cell phone
         NavItems.Add(new NavItem("System images", "", images));     // download
+        FooterItems.Add(new NavItem("Settings", "", settings));   // paint palette
         FooterItems.Add(new NavItem("Setup", "", setup));           // gear
 
         // Start on Virtual devices, unless the SDK isn't installed yet (then nothing else would work).
-        Navigate(setup.IsSdkInstalled ? NavItems[0] : FooterItems[0]);
+        Navigate(setup.IsSdkInstalled ? NavItems[0] : FooterItems.First(f => f.Page == setup));
     }
 
     public void Navigate(NavItem item)

@@ -14,7 +14,9 @@ using DroidLauncher.Core.Emulator;
 using DroidLauncher.Core.Errors;
 using DroidLauncher.Core.Images;
 using DroidLauncher.Core.Logging;
+using DroidLauncher.Core.Media;
 using DroidLauncher.Core.Sdk;
+using DroidLauncher.Core.Settings;
 
 namespace DroidLauncher.App.ViewModels;
 
@@ -85,6 +87,8 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
     private readonly AppInstaller _installer;
     private readonly SnapshotService _snapshots;
     private readonly RootService _root;
+    private readonly CaptureService _capture;
+    private readonly SettingsStore _settings;
     private IReadOnlyList<DeviceProfile> _allDevices = [];
     private bool _nameEditedByUser;
 
@@ -109,8 +113,10 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
 
     public DevicesViewModel(AppLog log, IDialogService dialogs, AvdRepository repo, AvdManagerService avdManager,
         SystemImageService images, SdkEnvironment env, EmulatorService emulators, AppInstaller installer,
-        SnapshotService snapshots, RootService root) : base(log, dialogs)
+        SnapshotService snapshots, RootService root, CaptureService capture, SettingsStore settings) : base(log, dialogs)
     {
+        _capture = capture;
+        _settings = settings;
         _installer = installer;
         _snapshots = snapshots;
         _root = root;
@@ -446,6 +452,7 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
             Avds.Add(row);
         }
         Selected = Avds.FirstOrDefault(r => r.Avd.Name == keep) ?? Avds.FirstOrDefault();
+        UpdateRecordingTexts(); // new row objects: show recordings that are still going
         _ = RefreshRunningAsync();
     }
 
