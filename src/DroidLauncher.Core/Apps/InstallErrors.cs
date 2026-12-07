@@ -46,10 +46,8 @@ public static partial class InstallErrors
             "INSTALL_FAILED_DEPRECATED_SDK_VERSION" => new(code,
                 "This app was built for a very old Android version, and Android 14 and newer block such apps by default.",
                 InstallRetry.BypassLowTargetSdk, package, "Install it anyway?"),
-            "INSTALL_FAILED_NO_MATCHING_ABIS" => new(code,
-                "This app contains native code only for other CPU types (usually ARM phones), and this system image can't run it. " +
-                "Android 11 (API 30) and newer x86_64 images can translate ARM code, so try a device with a newer Android version.",
-                InstallRetry.None, package, null),
+            // AppInstaller replaces this with the detailed NoMatchingAbis() text once it knows the CPU types.
+            "INSTALL_FAILED_NO_MATCHING_ABIS" => new(code, NoMatchingAbis([], []), InstallRetry.None, package, null),
             "INSTALL_FAILED_OLDER_SDK" => new(code,
                 "This app needs a newer Android version than this virtual device has. Create a device with a newer system image.",
                 InstallRetry.None, package, null),
@@ -72,6 +70,35 @@ public static partial class InstallErrors
                 $"Android refused to install it{(detail.Length > 0 ? $": {detail}" : ".")}{(code == "UNKNOWN" ? "" : $" ({code})")}",
                 InstallRetry.None, package, null),
         };
+    }
+
+    /// <summary>
+    /// Explains INSTALL_FAILED_NO_MATCHING_ABIS: the app's native code is for CPU types the device can't run.
+    ///
+    /// Most phone apps only ship ARM code. An x86_64 emulator can still run them if its system image includes
+    /// Google's ARM-to-x86 translator: that's the case for the Google APIs and Google Play images (Android 11+),
+    /// but not for the Default (AOSP) images. A device with the translator lists ARM in ro.product.cpu.abilist,
+    /// e.g. "x86_64,arm64-v8a"; one without lists only "x86_64".
+    /// </summary>
+    /// <param name="appAbis">From lib/&lt;abi&gt;/ inside the APK(s); empty if unknown.</param>
+    /// <param name="deviceAbis">ro.product.cpu.abilist; empty if unknown.</param>
+    public static string NoMatchingAbis(IReadOnlyList<string> appAbis, IReadOnlyList<string> deviceAbis)
+    {
+        static bool IsArm(string abi) => abi.StartsWith("arm", StringComparison.OrdinalIgnoreCase);
+        var app = string.Join(", ", appAbis);
+        var device = string.Join(", ", deviceAbis);
+
+        if (appAbis.Count > 0 && appAbis.All(IsArm) && deviceAbis.Count > 0 && !deviceAbis.Any(IsArm))
+            return $"This app only contains code for ARM phones ({app}). This virtual device can only run {device} code and has no ARM translation. " +
+                   "ARM translation is only included in Google APIs and Google Play system images (Android 11 and newer), not in Default (AOSP) images. " +
+                   "Install a Google APIs or Google Play image on the System images page, create a device with it, and install the app there.";
+
+        if (appAbis.Count > 0 && deviceAbis.Count > 0)
+            return $"This app contains native code for {app}, but this virtual device can only run {device}. " +
+                   "Look for a version of the app built for x86_64, or use a device with a Google APIs or Google Play image (they can translate ARM code).";
+
+        return "This app contains native code for CPU types this virtual device can't run (usually ARM-only apps on an image without ARM translation). " +
+               "Google APIs and Google Play images (Android 11+) can translate ARM code; Default (AOSP) images can't.";
     }
 
     // Failure [INSTALL_FAILED_X: some text]   or   Failure [INSTALL_FAILED_X]

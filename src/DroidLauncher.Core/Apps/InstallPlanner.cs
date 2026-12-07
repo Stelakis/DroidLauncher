@@ -177,6 +177,30 @@ public static partial class InstallPlanner
         return apks;
     }
 
+    /// <summary>
+    /// CPU types the app has native code for: an APK is a zip, and native libraries live in lib/&lt;abi&gt;/*.so
+    /// (e.g. lib/arm64-v8a/libchrome.so). Empty = pure Java/Kotlin app, which runs on any CPU.
+    /// </summary>
+    public static IReadOnlyList<string> NativeAbisOf(IEnumerable<string> apks)
+    {
+        var abis = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var apk in apks)
+        {
+            try
+            {
+                using var zip = ZipFile.OpenRead(apk);
+                foreach (var e in zip.Entries)
+                {
+                    var parts = e.FullName.Split('/');
+                    if (parts.Length >= 3 && parts[0] == "lib" && parts[^1].EndsWith(".so", StringComparison.OrdinalIgnoreCase))
+                        abis.Add(parts[1]);
+                }
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException) { /* unreadable: the install itself reports that */ }
+        }
+        return [.. abis];
+    }
+
     /// <summary>"split_config.arm64_v8a.apk" / "config.x86_64.apk" / "base-x86_64.apk" → the ABI, else null.</summary>
     internal static string? AbiOf(string apkPath)
     {

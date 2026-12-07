@@ -76,11 +76,15 @@ dotnet test
   ARM images are hidden: on an x86 PC they'd run in a software emulator, far too slowly.
 - By default only stable releases in the three main variants are shown:
 
-  | Variant | Google apps | Play Store | `adb root` |
-  |---|---|---|---|
-  | Default (AOSP) | – | – | ✔ (userdebug build) |
-  | Google APIs | Play services | – | ✔ (userdebug build) |
-  | Google Play | Play services | ✔ | ✘ (production "user" build) |
+  | Variant | Google apps | Play Store | ARM-only apps | `adb root` |
+  |---|---|---|---|---|
+  | Default (AOSP) | – | – | ✘ (no ARM translation) | ✔ (userdebug build) |
+  | Google APIs | Play services | – | ✔ (Android 11+) | ✔ (userdebug build) |
+  | Google Play | Play services | ✔ | ✔ (Android 11+) | ✘ (production "user" build) |
+
+  Many phone apps (Chrome, most games) contain native code only for ARM CPUs. An x86_64 emulator runs them only if
+  the image includes Google's ARM-to-x86 translator. Check with `adb shell getprop ro.product.cpu.abilist`:
+  `x86_64` alone means no translation, while `x86_64,arm64-v8a` means ARM apps work.
 
   **Show all variants & previews** also lists tablet, 16 KB page size, ATD, TV, Wear, automotive, betas and canaries.
 - **Install / Uninstall** run `android sdk install|remove` (or `sdkmanager` on older tools) with a live progress bar.
@@ -161,7 +165,9 @@ When Android refuses an app, the `INSTALL_FAILED_…` code is explained in plain
 | `DEPRECATED_SDK_VERSION` (very old app on Android 14+) | `--bypass-low-target-sdk-block` |
 | `NO_MATCHING_ABIS`, `OLDER_SDK`, `INSUFFICIENT_STORAGE`, `MISSING_SPLIT`, parse errors | explanation only |
 
-ARM-only apps: x86_64 system images of Android 11+ translate ARM code, so most apps from phones work. Older images can't run them.
+**ARM-only apps** (`INSTALL_FAILED_NO_MATCHING_ABIS`): DroidLauncher reads which CPU types the app has (`lib/<abi>/` inside
+the APK) and which the device runs (`ro.product.cpu.abilist`), and says which one is missing. ARM translation is only
+in **Google APIs / Google Play** images (Android 11+), not in Default (AOSP) images. See the variant table above.
 
 ## Where things are stored
 

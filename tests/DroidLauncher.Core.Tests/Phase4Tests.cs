@@ -97,6 +97,20 @@ public sealed class InstallPlannerTests : IDisposable
     }
 
     [Fact]
+    public void Reads_native_cpu_types_from_lib_folders()
+    {
+        var baseApk = MakeZip("base.apk", new() { ["classes.dex"] = "dex", ["AndroidManifest.xml"] = "m" });
+        var armSplit = MakeZip("split_config.arm64_v8a.apk", new()
+        {
+            ["lib/arm64-v8a/libchrome.so"] = "so",
+            ["lib/armeabi-v7a/libcrashpad.so"] = "so",
+            ["lib/arm64-v8a/notes.txt"] = "not a library",
+        });
+        Assert.Equal(["arm64-v8a", "armeabi-v7a"], InstallPlanner.NativeAbisOf([baseApk, armSplit]));
+        Assert.Empty(InstallPlanner.NativeAbisOf([baseApk])); // pure Java/Kotlin app
+    }
+
+    [Fact]
     public void Not_a_zip_gives_a_friendly_error()
     {
         var bad = Path.Combine(_dir, "bad.xapk");
@@ -142,6 +156,25 @@ public class InstallErrorsTests
         var f = InstallErrors.Parse("Failure [INSTALL_FAILED_NO_MATCHING_ABIS: Failed to extract native libraries, res=-113]");
         Assert.Equal(InstallRetry.None, f.Retry);
         Assert.Contains("ARM", f.UserMessage);
+    }
+
+    [Fact]
+    public void Arm_only_app_on_default_image_points_to_google_images()
+    {
+        // What we saw with Chrome on an Android 16 Default image: abilist = x86_64 only.
+        var m = InstallErrors.NoMatchingAbis(["arm64-v8a", "armeabi-v7a"], ["x86_64"]);
+        Assert.Contains("only contains code for ARM phones (arm64-v8a, armeabi-v7a)", m);
+        Assert.Contains("only run x86_64", m);
+        Assert.Contains("Google APIs or Google Play", m);
+        Assert.DoesNotContain("newer Android version", m); // the old, wrong advice
+    }
+
+    [Fact]
+    public void Other_mismatch_names_both_sides()
+    {
+        var m = InstallErrors.NoMatchingAbis(["mips"], ["x86_64", "arm64-v8a"]);
+        Assert.Contains("mips", m);
+        Assert.Contains("x86_64, arm64-v8a", m);
     }
 
     [Fact]

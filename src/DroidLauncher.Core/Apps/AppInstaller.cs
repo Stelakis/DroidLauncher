@@ -61,6 +61,14 @@ public sealed class AppInstaller
         if (!r.Success || !r.AllOutput.Contains("Success", StringComparison.Ordinal))
         {
             var failure = InstallErrors.Parse(r.AllOutput);
+            if (failure.Code == "INSTALL_FAILED_NO_MATCHING_ABIS")
+            {
+                // Say exactly which CPU types the app has and which the device can run.
+                var appAbis = InstallPlanner.NativeAbisOf(apks);
+                var deviceAbis = (await _adb.GetPropAsync(serial, "ro.product.cpu.abilist", ct) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+                _log.Info($"App native code: {(appAbis.Count > 0 ? string.Join(", ", appAbis) : "none found")}; device runs: {string.Join(", ", deviceAbis)}");
+                failure = failure with { UserMessage = InstallErrors.NoMatchingAbis(appAbis, deviceAbis) };
+            }
             _log.Warn($"Install of {job.Title} failed: {failure.Code}");
             return new InstallOutcome(job, failure);
         }
