@@ -18,6 +18,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- Real tool output captured from the developer's SDK (Dec 2026), used as parser fixtures. -->
+  <ItemGroup>
+    <None Update="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\DroidLauncher.Core\DroidLauncher.Core.csproj" />
   </ItemGroup>
