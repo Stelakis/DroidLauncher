@@ -3,8 +3,8 @@
 A Windows desktop manager and launcher for the **official Android Emulator**. It is a friendly front end for
 Google's own SDK tools (`sdkmanager`, `avdmanager`, `emulator.exe`, `adb`). It does **not** contain an emulator of its own.
 
-> Status: **Phase 1** (setup wizard, system images, virtual device creation and settings). Next phases add
-> launching, multi-instance, APK drag & drop, snapshots and root. See the roadmap below.
+> Status: **Phase 2** (setup wizard, system images, virtual device creation and settings, launching).
+> Next phases add multi-instance management, APK drag & drop, snapshots and root. See the roadmap below.
 
 ![Setup page](docs/screenshots/01-setup-fresh.png)
 
@@ -100,6 +100,22 @@ dotnet test
   because the old card's files are lost).
 - Custom skins: put skin folders into `<SDK>\skins` and pick them in the editor.
 
+## Launching (Phase 2)
+
+- **Launch** (or the ▶ button in the list) starts the official emulator:
+  `emulator.exe -avd NAME -port P -no-metrics`. All hardware settings come from the AVD's `config.ini`.
+- **Quick boot vs. cold boot:** *Launch* resumes the state the emulator saved when it was last closed, which takes
+  seconds. The very first start is always a full boot. *Cold boot* adds `-no-snapshot-load` and starts Android from scratch.
+- **Ports:** every emulator uses an even *console* port and the next odd *adb* port (5554/5555, 5556/5557, …).
+  DroidLauncher picks the first free pair itself, so it knows the adb serial (`emulator-5554`) from the start.
+- **Boot progress:** every 2 s it asks `adb -s emulator-P shell getprop sys.boot_completed`:
+  *Starting emulator…* (adb can't see it yet) → *Booting Android…* (connected, not ready) → *Running* (`1`).
+- The emulator's output streams into the log panel. If it quits before Android has booted, its last lines are
+  turned into a readable message (no hardware acceleration, not enough disk space, missing system image, graphics
+  failure, …), and the raw output stays in the log.
+- Emulators keep running when you close DroidLauncher. Stopping them from the app comes in Phase 3. Until then,
+  close the emulator window.
+
 ## Where things are stored
 
 | Path | Contents |
@@ -115,6 +131,9 @@ src/DroidLauncher.Core   ← all SDK logic, no UI (testable)
   Processes/  ProcessRunner (async, live output, .bat quoting), InteractiveProcess (prompts)
   Sdk/        SdkLocator, JdkLocator, SdkEnvironment, SdkBootstrapper, SdkManagerService, LicenseService
   Accel/      AccelerationChecker
+  Images/ Avd/  system images, avdmanager, config.ini editing
+  Emulator/   EmulatorService (launch + boot tracking), EmulatorPorts, EmulatorErrorTranslator
+  Adb/        AdbService
   Logging/ Errors/ Settings/
 src/DroidLauncher.App    ← WPF, MVVM (CommunityToolkit.Mvvm), DI
 tests/DroidLauncher.Core.Tests ← parser + real-process tests
@@ -127,7 +146,7 @@ Output streams live into the log panel. Errors show a one-sentence message, and 
 
 - [x] Phase 0: environment check & setup wizard
 - [x] Phase 1: system images (install/uninstall), device profiles, AVD creation and settings editor
-- [ ] Phase 2: launch (quick/cold boot)
+- [x] Phase 2: launch (quick/cold boot), boot progress via adb, friendly emulator errors
 - [ ] Phase 3: multiple instances, ports, stop/shell, RAM warning
 - [ ] Phase 4: APK drag & drop (apk, split APKs, xapk)
 - [ ] Phase 5: snapshots, root

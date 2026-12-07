@@ -42,6 +42,22 @@ public sealed class CheckStateToBrushConverter : IValueConverter
     internal static Brush Freeze(Brush b) { b.Freeze(); return b; }
 }
 
+/// <summary>Dot color of a virtual device: amber while booting, green when running.</summary>
+public sealed class RowStateToBrushConverter : IValueConverter
+{
+    private static readonly Brush Green = CheckStateToBrushConverter.Freeze(new SolidColorBrush(Color.FromRgb(0x2E, 0xA0, 0x43)));
+    private static readonly Brush Amber = CheckStateToBrushConverter.Freeze(new SolidColorBrush(Color.FromRgb(0xD1, 0x8B, 0x00)));
+    private static readonly Brush Gray = CheckStateToBrushConverter.Freeze(new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88)));
+
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value switch
+    {
+        ViewModels.RowState.Running => Green,
+        ViewModels.RowState.Starting => Amber,
+        _ => Gray,
+    };
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
 public sealed class LogLevelToBrushConverter : IValueConverter
 {
     private static readonly Brush Red = CheckStateToBrushConverter.Freeze(new SolidColorBrush(Color.FromRgb(0xE8, 0x4A, 0x4F)));

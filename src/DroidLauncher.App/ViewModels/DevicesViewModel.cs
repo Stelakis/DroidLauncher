@@ -1,27 +1,60 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DroidLauncher.App.Services;
 using DroidLauncher.Core.Avd;
+using DroidLauncher.Core.Emulator;
+using DroidLauncher.Core.Errors;
 using DroidLauncher.Core.Images;
 using DroidLauncher.Core.Logging;
 using DroidLauncher.Core.Sdk;
 
 namespace DroidLauncher.App.ViewModels;
 
+public enum RowState { Off, Starting, Running }
+
 public sealed partial class AvdRow : ObservableObject
 {
-    public AvdRow(AvdInfo avd, bool running)
-    {
-        Avd = avd;
-        _isRunning = running;
-    }
+    public AvdRow(AvdInfo avd) => Avd = avd;
+
     public AvdInfo Avd { get; }
     public string Title => Avd.Title;
     public string Subtitle => $"{Avd.AndroidVersion} · {Avd.Image?.VariantName ?? "?"}";
     public bool HasPlayStore => Avd.Image?.HasPlayStore == true;
-    [ObservableProperty] private bool _isRunning;
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanLaunch), nameof(IsOn))] private RowState _state;
+    /// <summary>"Booting Android…", "Running", …; empty when off.</summary>
+    [ObservableProperty] private string _statusText = "";
+    /// <summary>adb serial (emulator-5554) when we know it.</summary>
+    [ObservableProperty] private string? _serial;
+
+    public bool CanLaunch => State == RowState.Off;
+    public bool IsOn => State != RowState.Off;
+
+    public void Apply(EmulatorSession? session, bool runningOutside)
+    {
+        if (session is { IsActive: true })
+        {
+            State = session.State == EmulatorState.Running ? RowState.Running : RowState.Starting;
+            StatusText = session.StatusText;
+            Serial = session.Serial;
+        }
+        else if (runningOutside)
+        {
+            // Started by another program (or before DroidLauncher was restarted): we see the process, not the boot.
+            State = RowState.Running;
+            StatusText = "Running";
+            Serial = null;
+        }
+        else
+        {
+            State = RowState.Off;
+            StatusText = "";
+            Serial = null;
+        }
+    }
 }
 
 /// <summary>
@@ -33,6 +66,7 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
     private readonly AvdManagerService _avdManager;
     private readonly SystemImageService _images;
     private readonly SdkEnvironment _env;
+    private readonly EmulatorService _emulators;
     private IReadOnlyList<DeviceProfile> _allDevices = [];
     private bool _nameEditedByUser;
 
@@ -56,12 +90,51 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
     [ObservableProperty] private AvdSettingsEditor? _newSettings;
 
     public DevicesViewModel(AppLog log, IDialogService dialogs, AvdRepository repo, AvdManagerService avdManager,
-        SystemImageService images, SdkEnvironment env) : base(log, dialogs)
+        SystemImageService images, SdkEnvironment env, EmulatorService emulators) : base(log, dialogs)
     {
         _repo = repo;
         _avdManager = avdManager;
         _images = images;
         _env = env;
+        _emulators = emulators;
+        _emulators.SessionChanged += OnSessionChanged;
+    }
+
+    // ───────────── Launch ─────────────
+
+    [RelayCommand]
+    private void Launch(AvdRow? row) => Start(row, BootMode.Quick);
+
+    [RelayCommand]
+    private void ColdBoot(AvdRow? row) => Start(row, BootMode.Cold);
+
+    private void Start(AvdRow? row, BootMode mode)
+    {
+        row ??= Selected;
+        if (row is null) return;
+        try
+        {
+            var session = _emulators.Launch(row.Avd, mode);
+            row.Apply(session, false);
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Launching {row.Avd.Name} failed", ex);
+            Dialogs.ShowError(ErrorTranslator.ToUserMessage(ex));
+            ReloadList(); // maybe it was running already: show that
+        }
+    }
+
+    /// <summary>Comes from a background thread: hop to the UI thread before touching bound properties.</summary>
+    private void OnSessionChanged(EmulatorSession session)
+    {
+        Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            var row = Avds.FirstOrDefault(r => r.Avd.Name.Equals(session.AvdName, StringComparison.OrdinalIgnoreCase));
+            row?.Apply(session, false);
+            if (session.State == EmulatorState.Failed && session.ErrorMessage is not null)
+                Dialogs.ShowError($"\"{row?.Title ?? session.AvdName}\" could not start.\n\n{session.ErrorMessage}");
+        });
     }
 
     public Task OnActivatedAsync()
@@ -76,7 +149,12 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
         var keep = select ?? Selected?.Avd.Name;
         var running = _repo.RunningAvdNames();
         Avds.Clear();
-        foreach (var a in _repo.List()) Avds.Add(new AvdRow(a, running.Contains(a.Name)));
+        foreach (var a in _repo.List())
+        {
+            var row = new AvdRow(a);
+            row.Apply(_emulators.GetSession(a.Name), running.Contains(a.Name));
+            Avds.Add(row);
+        }
         Selected = Avds.FirstOrDefault(r => r.Avd.Name == keep) ?? Avds.FirstOrDefault();
     }
 
@@ -208,6 +286,8 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
         var avd = await _avdManager.CreateAsync(NewName, NewImage, NewDevice, NewSettings.ToSettings(), progress, ct);
         IsCreating = false;
         ReloadList(avd.Name);
-        Dialogs.ShowInfo($"\"{avd.Name}\" was created.\n\n{NewImage.Api.FriendlyName}, {NewImage.VariantName}, {NewDevice.Name}.\n\nLaunching comes in the next phase. For now you can review its settings here.");
+        if (Dialogs.Confirm("Device created",
+                $"\"{avd.Name}\" was created.\n\n{NewImage.Api.FriendlyName}, {NewImage.VariantName}, {NewDevice.Name}.\n\nLaunch it now?"))
+            Launch(Selected);
     });
 }

@@ -53,17 +53,24 @@
             </DockPanel>
 
             <Grid Grid.Row="1">
-                <ListBox ItemsSource="{Binding Avds}" SelectedItem="{Binding Selected}">
+                <ListBox ItemsSource="{Binding Avds}" SelectedItem="{Binding Selected}" HorizontalContentAlignment="Stretch">
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:AvdRow}">
-                            <StackPanel Margin="2,4">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-                                    <TextBlock Text="  ● running" Foreground="#2EA043" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" />
+                            <DockPanel Margin="2,4">
+                                <Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0" Padding="8,4"
+                                        ToolTip="Launch" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                        CommandParameter="{Binding}" Visibility="{Binding CanLaunch, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" />
+                                </Button>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Subtitle}" FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="▶ Play Store" FontSize="11" Foreground="#43A047" Visibility="{Binding HasPlayStore, Converter={StaticResource BoolToVis}}" />
+                                    <TextBlock FontSize="12" Visibility="{Binding IsOn, Converter={StaticResource BoolToVis}}">
+                                        <Run Text="●" Foreground="{Binding State, Converter={StaticResource RowStateBrush}, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding StatusText, Mode=OneWay}" />
+                                    </TextBlock>
                                 </StackPanel>
-                                <TextBlock Text="{Binding Subtitle}" FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="▶ Play Store" FontSize="11" Foreground="#43A047" Visibility="{Binding HasPlayStore, Converter={StaticResource BoolToVis}}" />
-                            </StackPanel>
+                            </DockPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
@@ -83,7 +90,22 @@
                                 <Run Text="{Binding Selected.Avd.AndroidVersion, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Selected.Avd.Image.VariantName, Mode=OneWay}" /><Run Text=" · device: " /><Run Text="{Binding Selected.Avd.DeviceId, Mode=OneWay}" />
                             </TextBlock>
                             <TextBlock Style="{StaticResource Hint}" Text="{Binding Selected.Avd.Directory}" FontSize="11" />
+                            <TextBlock Margin="0,8,0,0" Visibility="{Binding Selected.IsOn, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                <Run Text="●" Foreground="{Binding Selected.State, Converter={StaticResource RowStateBrush}, Mode=OneWay}" />
+                                <Run Text="{Binding Selected.StatusText, Mode=OneWay}" FontWeight="SemiBold" />
+                                <Run Text="{Binding Selected.Serial, Mode=OneWay, StringFormat='  ·  adb serial: {0}'}" />
+                            </TextBlock>
                             <StackPanel Style="{StaticResource ButtonRow}">
+                                <Button Command="{Binding LaunchCommand}" CommandParameter="{Binding Selected}" Style="{StaticResource Accent}"
+                                        IsEnabled="{Binding Selected.CanLaunch, FallbackValue=False}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <TextBlock Text="Launch" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Content="Cold boot" Command="{Binding ColdBootCommand}" CommandParameter="{Binding Selected}"
+                                        IsEnabled="{Binding Selected.CanLaunch, FallbackValue=False}"
+                                        ToolTip="Start Android from scratch instead of resuming the state saved when the emulator was last closed. Use it if the device misbehaves after a quick boot." />
                                 <Button Content="Open folder" Command="{Binding OpenFolderCommand}" />
                                 <Button Content="Delete…" Command="{Binding DeleteCommand}" />
                             </StackPanel>

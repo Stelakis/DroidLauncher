@@ -4,6 +4,8 @@ using System.Windows.Threading;
 using DroidLauncher.App.Services;
 using DroidLauncher.App.ViewModels;
 using DroidLauncher.Core.Accel;
+using DroidLauncher.Core.Adb;
+using DroidLauncher.Core.Emulator;
 using DroidLauncher.Core.Avd;
 using DroidLauncher.Core.Images;
 using DroidLauncher.Core.Errors;
@@ -51,6 +53,8 @@ public partial class App : Application
         services.AddSingleton<SystemImageService>();
         services.AddSingleton<AvdRepository>();
         services.AddSingleton<AvdManagerService>();
+        services.AddSingleton<AdbService>();
+        services.AddSingleton<EmulatorService>();
 
         // UI
         services.AddSingleton<IDialogService, DialogService>();

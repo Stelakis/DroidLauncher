@@ -9,6 +9,7 @@
         <ResourceDictionary>
             <conv:CheckStateToGlyphConverter x:Key="StateGlyph" />
             <conv:CheckStateToBrushConverter x:Key="StateBrush" />
+            <conv:RowStateToBrushConverter x:Key="RowStateBrush" />
             <conv:LogLevelToBrushConverter x:Key="LogBrush" />
             <BooleanToVisibilityConverter x:Key="BoolToVis" />
             <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVis" />
