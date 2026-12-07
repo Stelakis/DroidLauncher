@@ -15,6 +15,12 @@
         <DataTemplate DataType="{x:Type vm:SetupViewModel}">
             <views:SetupView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ImagesViewModel}">
+            <views:ImagesView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:DevicesViewModel}">
+            <views:DevicesView />
+        </DataTemplate>
     </Window.Resources>
 
     <Grid>

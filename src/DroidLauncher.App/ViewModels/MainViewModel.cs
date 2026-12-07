@@ -18,11 +18,19 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty] private NavItem? _selectedItem;
 
-    public MainViewModel(LogViewModel log, SetupViewModel setup)
+    public MainViewModel(LogViewModel log, SetupViewModel setup, ImagesViewModel images, DevicesViewModel devices)
     {
         Log = log;
         Setup = setup;
-        NavItems.Add(new NavItem("Setup", "", setup));  // gear icon
+        NavItems.Add(new NavItem("Setup", "", setup));              // gear
+        NavItems.Add(new NavItem("System images", "", images));     // download
+        NavItems.Add(new NavItem("Virtual devices", "", devices));  // cell phone
         SelectedItem = NavItems[0];
+    }
+
+    // When you open a page, let it load or refresh its data.
+    async partial void OnSelectedItemChanged(NavItem? value)
+    {
+        if (value?.Page is IActivatable page) await page.OnActivatedAsync();
     }
 }

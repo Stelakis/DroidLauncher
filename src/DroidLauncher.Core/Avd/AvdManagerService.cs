@@ -79,7 +79,20 @@ public sealed partial class AvdManagerService
 
         progress.Report(new(null, "Applying settings…"));
         var config = AvdConfigFile.Load(avd.ConfigPath);
-        settings.WriteTo(config, _env.Sdk?.Root);
+        // Screen size, density and frame come from the device profile avdmanager just applied;
+        // from the form we take only the hardware choices.
+        var fromProfile = AvdSettings.ReadFrom(config);
+        var final = fromProfile with
+        {
+            RamMb = settings.RamMb,
+            VmHeapMb = settings.VmHeapMb,
+            InternalStorageMb = settings.InternalStorageMb,
+            SdCardMb = settings.SdCardMb,
+            CpuCores = settings.CpuCores,
+            Gpu = settings.Gpu,
+            Landscape = settings.Landscape,
+        };
+        final.WriteTo(config, _env.Sdk?.Root);
         config.Set("avd.ini.displayname", name.Replace('_', ' '));
         config.Set("PlayStore.enabled", image.HasPlayStore ? "true" : "false");
         config.Save();

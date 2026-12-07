@@ -57,7 +57,9 @@ public sealed class AccelerationChecker
         AccelCheckResult? emu = null;
         if (_env.Sdk?.Emulator is { } emulatorExe)
         {
-            var r = await _runner.RunAsync(emulatorExe, ["-accel-check"], _env.CreateOptions("emulator"), ct);
+            var options = _env.CreateOptions("emulator");
+            options.LogOutput = false; // the one-line summary below says the same thing more readably
+            var r = await _runner.RunAsync(emulatorExe, ["-accel-check"], options, ct);
             emu = ParseAccelCheck(r.AllOutput);
             if (emu is null) _log.Warn("Could not parse 'emulator -accel-check' output.");
         }

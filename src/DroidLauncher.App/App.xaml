@@ -11,6 +11,9 @@
             <conv:CheckStateToBrushConverter x:Key="StateBrush" />
             <conv:LogLevelToBrushConverter x:Key="LogBrush" />
             <BooleanToVisibilityConverter x:Key="BoolToVis" />
+            <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVis" />
+            <conv:InverseBoolConverter x:Key="InverseBool" />
+            <conv:ZeroToVisibleConverter x:Key="ZeroToVisible" />
             <conv:NullToCollapsedConverter x:Key="NullToCollapsed" />
 
             <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>

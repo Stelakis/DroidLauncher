@@ -4,6 +4,8 @@ using System.Windows.Threading;
 using DroidLauncher.App.Services;
 using DroidLauncher.App.ViewModels;
 using DroidLauncher.Core.Accel;
+using DroidLauncher.Core.Avd;
+using DroidLauncher.Core.Images;
 using DroidLauncher.Core.Errors;
 using DroidLauncher.Core.Logging;
 using DroidLauncher.Core.Processes;
@@ -46,11 +48,16 @@ public partial class App : Application
         services.AddSingleton<LicenseService>();
         services.AddSingleton<JdkInstaller>();
         services.AddSingleton<AccelerationChecker>();
+        services.AddSingleton<SystemImageService>();
+        services.AddSingleton<AvdRepository>();
+        services.AddSingleton<AvdManagerService>();
 
         // UI
         services.AddSingleton<IDialogService, DialogService>();
         services.AddSingleton<LogViewModel>();
         services.AddSingleton<SetupViewModel>();
+        services.AddSingleton<ImagesViewModel>();
+        services.AddSingleton<DevicesViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
 
@@ -65,14 +72,20 @@ public partial class App : Application
         MainWindow = window;
         window.Show();
 
-        // Developer option used for README screenshots:  DroidLauncher.exe --screenshot out.png
+        // Developer options used for README screenshots:  DroidLauncher.exe --page 1 --screenshot out.png
+        var p = Array.IndexOf(e.Args, "--page");
+        if (p >= 0 && p + 1 < e.Args.Length && int.TryParse(e.Args[p + 1], out var page))
+        {
+            var main = _services.GetRequiredService<MainViewModel>();
+            if (page >= 0 && page < main.NavItems.Count) main.SelectedItem = main.NavItems[page];
+        }
         var i = Array.IndexOf(e.Args, "--screenshot");
         if (i >= 0 && i + 1 < e.Args.Length) _ = SaveScreenshotAndExitAsync(window, e.Args[i + 1]);
     }
 
     private async Task SaveScreenshotAndExitAsync(Window window, string path)
     {
-        await Task.Delay(TimeSpan.FromSeconds(8)); // let the startup checks finish
+        await Task.Delay(TimeSpan.FromSeconds(15)); // let the startup checks and page loading finish
         var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(window);
         var content = (FrameworkElement)window.Content;
         var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(
