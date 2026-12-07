@@ -1,0 +1,53 @@
+using System.Windows;
+using DroidLauncher.App.Views;
+using DroidLauncher.Core.Sdk;
+using Microsoft.Win32;
+
+namespace DroidLauncher.App.Services;
+
+/// <summary>
+/// View models must not create windows themselves: that would tie them to WPF and make them untestable.
+/// They ask this service instead ("show an error", "ask yes/no", "pick a folder").
+/// </summary>
+public interface IDialogService
+{
+    void ShowError(string message);
+    void ShowInfo(string message);
+    bool Confirm(string title, string message);
+    bool ShowLicense(SdkLicense license);
+    string? PickFolder(string title, string? initialDirectory = null);
+}
+
+public sealed class DialogService : IDialogService
+{
+    private static Window? Owner => Application.Current?.MainWindow;
+
+    public void ShowError(string message) => OnUi(() =>
+        Box(message, "DroidLauncher", MessageBoxButton.OK, MessageBoxImage.Warning));
+
+    public void ShowInfo(string message) => OnUi(() =>
+        Box(message, "DroidLauncher", MessageBoxButton.OK, MessageBoxImage.Information));
+
+    public bool Confirm(string title, string message) => OnUi(() =>
+        Box(message, title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
+
+    private static MessageBoxResult Box(string text, string caption, MessageBoxButton buttons, MessageBoxImage icon) =>
+        Owner is { IsLoaded: true } owner
+            ? MessageBox.Show(owner, text, caption, buttons, icon)
+            : MessageBox.Show(text, caption, buttons, icon);
+
+    public bool ShowLicense(SdkLicense license) => OnUi(() =>
+        new LicenseWindow(license) { Owner = Owner }.ShowDialog() == true);
+
+    public string? PickFolder(string title, string? initialDirectory = null) => OnUi(() =>
+    {
+        var dialog = new OpenFolderDialog { Title = title };
+        if (initialDirectory is not null && System.IO.Directory.Exists(initialDirectory)) dialog.InitialDirectory = initialDirectory;
+        return dialog.ShowDialog(Owner) == true ? dialog.FolderName : null;
+    });
+
+    // Dialogs must be shown on the UI thread; this makes the service safe to call from anywhere.
+    private static T OnUi<T>(Func<T> f) =>
+        Application.Current.Dispatcher.CheckAccess() ? f() : Application.Current.Dispatcher.Invoke(f);
+    private static void OnUi(Action a) => OnUi(() => { a(); return 0; });
+}

@@ -1,0 +1,130 @@
+<UserControl x:Class="DroidLauncher.App.Views.SetupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:DroidLauncher.App.ViewModels"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:SetupViewModel}">
+    <UserControl.Resources>
+        <!-- How one checklist line looks: colored icon, title, detail. -->
+        <DataTemplate DataType="{x:Type vm:CheckItem}">
+            <Grid Margin="0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="28" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding State, Converter={StaticResource StateGlyph}}"
+                           Foreground="{Binding State, Converter={StaticResource StateBrush}}"
+                           FontFamily="{StaticResource IconFont}" FontSize="16" Margin="0,2,0,0" />
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="Padding" Value="12,5" />
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel>
+        <!-- Busy bar: status text, progress and Cancel. Only visible while something runs. -->
+        <Border DockPanel.Dock="Bottom" Padding="24,8" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"
+                Background="{DynamicResource LayerFillColorDefaultBrush}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding CancelCommand}" Margin="12,0,0,0" />
+                <StackPanel>
+                    <TextBlock Text="{Binding BusyText}" TextTrimming="CharacterEllipsis" Margin="0,0,0,4" />
+                    <ProgressBar Height="4" Value="{Binding ProgressValue}" IsIndeterminate="{Binding ProgressIndeterminate}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,20,24,12" MaxWidth="900" HorizontalAlignment="Left">
+                <DockPanel Margin="0,0,0,4">
+                    <Button DockPanel.Dock="Right" Content="Re-check everything" Command="{Binding RefreshCommand}"
+                            IsEnabled="{Binding IsIdle}" Margin="0" />
+                    <TextBlock Text="Setup" FontSize="28" FontWeight="SemiBold" />
+                </DockPanel>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,16"
+                           Text="DroidLauncher uses Google's official Android SDK tools. This page checks that everything they need is in place. Nothing is installed or changed without asking you first." />
+
+                <Border Style="{StaticResource Card}" Visibility="{Binding IsReady, Converter={StaticResource BoolToVis}}"
+                        BorderBrush="#2EA043">
+                    <TextBlock Text="✔ Your PC is ready to run Android emulators." FontWeight="SemiBold" />
+                </Border>
+
+                <!-- 1. Java -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="1. Java" Style="{StaticResource CardTitle}" />
+                        <ContentControl Content="{Binding Java}" />
+                        <StackPanel Style="{StaticResource ButtonRow}" IsEnabled="{Binding IsIdle}">
+                            <Button Content="Install OpenJDK 21 (winget)…" Command="{Binding InstallJavaCommand}" />
+                            <Button Content="Choose JDK folder…" Command="{Binding ChooseJavaFolderCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 2. SDK -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="2. Android SDK" Style="{StaticResource CardTitle}" />
+                        <ContentControl Content="{Binding SdkFolder}" />
+                        <ContentControl Content="{Binding CmdlineTools}" />
+                        <ContentControl Content="{Binding PlatformTools}" />
+                        <ContentControl Content="{Binding Emulator}" />
+                        <StackPanel Style="{StaticResource ButtonRow}" IsEnabled="{Binding IsIdle}">
+                            <Button Content="Install / repair SDK…" Command="{Binding InstallSdkCommand}" Style="{DynamicResource AccentButtonStyle}"
+                                    Margin="0,0,8,0" Padding="12,5" />
+                            <Button Content="Use another folder…" Command="{Binding ChooseSdkFolderCommand}" />
+                            <Button Content="Open folder" Command="{Binding OpenSdkFolderCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 3. Licenses -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="3. SDK licenses" Style="{StaticResource CardTitle}" />
+                        <ContentControl Content="{Binding Licenses}" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="28,4,0,0"
+                                   Text="Google requires you to accept its licenses before sdkmanager may install packages. Each license is shown to you in full." />
+                        <StackPanel Style="{StaticResource ButtonRow}" IsEnabled="{Binding IsIdle}">
+                            <Button Content="Review &amp; accept licenses…" Command="{Binding ReviewLicensesCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 4. Acceleration -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="4. Hardware acceleration" Style="{StaticResource CardTitle}" />
+                        <ContentControl Content="{Binding Firmware}" />
+                        <ContentControl Content="{Binding Hypervisor}" />
+                        <ItemsControl ItemsSource="{Binding AccelAdvice}" Margin="28,8,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <BulletDecorator Margin="0,0,0,6">
+                                        <BulletDecorator.Bullet>
+                                            <TextBlock Text="→" Margin="0,0,6,0" />
+                                        </BulletDecorator.Bullet>
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                                    </BulletDecorator>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Style="{StaticResource ButtonRow}" IsEnabled="{Binding IsIdle}">
+                            <Button Content="Re-check" Command="{Binding CheckAccelerationCommand}" />
+                            <Button Content="Enable Windows Hypervisor Platform…" Command="{Binding EnableWhpxCommand}"
+                                    Visibility="{Binding CanEnableWhpx, Converter={StaticResource BoolToVis}}" />
+                            <Button Content="Open Windows Features" Command="{Binding OpenWindowsFeaturesCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

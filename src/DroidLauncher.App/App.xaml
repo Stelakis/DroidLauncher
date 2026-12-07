@@ -1,9 +1,42 @@
 ﻿<Application x:Class="DroidLauncher.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:DroidLauncher.App"
-             StartupUri="MainWindow.xaml">
+             xmlns:conv="clr-namespace:DroidLauncher.App.Converters"
+             ThemeMode="System"
+             ShutdownMode="OnMainWindowClose">
+    <!-- ThemeMode="System": WPF's built-in Fluent theme, light or dark following your Windows setting. -->
     <Application.Resources>
-         
+        <ResourceDictionary>
+            <conv:CheckStateToGlyphConverter x:Key="StateGlyph" />
+            <conv:CheckStateToBrushConverter x:Key="StateBrush" />
+            <conv:LogLevelToBrushConverter x:Key="LogBrush" />
+            <BooleanToVisibilityConverter x:Key="BoolToVis" />
+            <conv:NullToCollapsedConverter x:Key="NullToCollapsed" />
+
+            <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+            <!-- A rounded "card" used for each section of a page. -->
+            <Style x:Key="Card" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="16" />
+                <Setter Property="Margin" Value="0,0,0,12" />
+            </Style>
+            <Style x:Key="CardTitle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="16" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Margin" Value="0,0,0,8" />
+            </Style>
+            <Style x:Key="Hint" TargetType="TextBlock">
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Opacity" Value="0.75" />
+            </Style>
+            <Style x:Key="ButtonRow" TargetType="StackPanel">
+                <Setter Property="Orientation" Value="Horizontal" />
+                <Setter Property="Margin" Value="0,12,0,0" />
+            </Style>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>
