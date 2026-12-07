@@ -78,10 +78,10 @@ public sealed class ProcessRunnerTests : IDisposable
         Assert.Throws<DroidLauncherException>(() => ProcessRunner.QuoteForCmd("50%done"));
 
     [Fact]
-    public void Missing_program_gives_friendly_error()
+    public async Task Missing_program_gives_friendly_error()
     {
-        var ex = Assert.ThrowsAsync<DroidLauncherException>(() => _runner.RunAsync(Path.Combine(_dir, "nope.exe"), []));
-        Assert.Contains("Could not start", ex.Result.UserMessage);
+        var ex = await Assert.ThrowsAsync<DroidLauncherException>(() => _runner.RunAsync(Path.Combine(_dir, "nope.exe"), []));
+        Assert.Contains("Could not start", ex.UserMessage);
     }
 
     public void Dispose()
