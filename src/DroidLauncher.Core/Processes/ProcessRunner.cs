@@ -77,7 +77,9 @@ public sealed class ProcessRunner
         await using (ct.Register(() => TryKill(process)))
         {
             await process.WaitForExitAsync(CancellationToken.None);
-            await Task.WhenAll(outTask, errTask);
+            // Normally the pipes reach EOF right after exit. But "adb start-server" leaves a background
+            // adb server running that can inherit our pipes, so EOF would never come: don't wait forever.
+            await Task.WhenAny(Task.WhenAll(outTask, errTask), Task.Delay(TimeSpan.FromSeconds(3), CancellationToken.None));
         }
         ct.ThrowIfCancellationRequested();
 
