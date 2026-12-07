@@ -91,6 +91,36 @@ public sealed class AdbService
     public Task<ProcessResult> UninstallAsync(string serial, string package, CancellationToken ct = default) =>
         _runner.RunAsync(_env.AdbPath, ["-s", serial, "uninstall", package], Options(log: true), ct);
 
+    /// <summary>
+    /// Sends an emulator console command ("adb emu …"). The console answers "OK" or "KO: reason", and
+    /// adb exits with 0 either way, so the text decides. Returns null on success, otherwise the reason.
+    /// </summary>
+    public async Task<string?> EmuCommandAsync(string serial, IEnumerable<string> command, CancellationToken ct = default)
+    {
+        var r = await _runner.RunAsync(_env.AdbPath, ["-s", serial, "emu", .. command], Options(log: true), ct);
+        return ParseConsoleReply(r.AllOutput, r.ExitCode);
+    }
+
+    internal static string? ParseConsoleReply(string output, int exitCode)
+    {
+        var lines = output.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        var ko = lines.Where(l => l.StartsWith("KO", StringComparison.Ordinal)).Select(l => l[2..].TrimStart(':', ' ')).ToList();
+        if (ko.Count > 0) return string.Join(" ", ko.Distinct());
+        if (exitCode != 0) return lines.LastOrDefault() ?? $"adb exited with code {exitCode}";
+        return lines.Contains("OK") ? null : (lines.LastOrDefault() ?? "no answer from the emulator console");
+    }
+
+    /// <summary>adb shell COMMAND…; returns trimmed stdout, or null if adb failed.</summary>
+    public async Task<string?> ShellAsync(string serial, IEnumerable<string> command, CancellationToken ct = default)
+    {
+        var r = await _runner.RunAsync(_env.AdbPath, ["-s", serial, "shell", .. command], Options(log: false), ct);
+        return r.Success ? r.StdOut.Trim() : null;
+    }
+
+    /// <summary>"adb root" / "adb unroot": restart the adb daemon on the device with or without root rights.</summary>
+    public Task<ProcessResult> SetRootAsync(string serial, bool root, CancellationToken ct = default) =>
+        _runner.RunAsync(_env.AdbPath, ["-s", serial, root ? "root" : "unroot"], Options(log: true), ct);
+
     internal static IReadOnlyList<(string Serial, string State)> ParseDevices(string output)
     {
         var list = new List<(string, string)>();
