@@ -42,6 +42,17 @@ dotnet run --project src/DroidLauncher.App
 dotnet test
 ```
 
+### Single .exe
+
+```powershell
+.\publish.ps1
+```
+
+This creates `dist\DroidLauncher.exe` (about 60 MB): one self-contained file with the .NET runtime inside, so it runs on
+any 64-bit Windows 10/11 PC without installing .NET. Copy it anywhere and double-click it. The first start takes a
+few seconds longer, because the exe unpacks WPF's native libraries to a cache folder. The icon is
+`src/DroidLauncher.App/Assets/app.ico` (16–256 px, made from `icon.png`).
+
 ## Setup flow (Phase 0)
 
 1. **Java**: detected from settings, `JAVA_HOME`, common install folders (Microsoft, Adoptium, Zulu, …),
