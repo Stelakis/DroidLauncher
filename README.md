@@ -298,3 +298,9 @@ Output streams live into the log panel. Errors show a one-sentence message, and 
 - [x] Phase 4: APK drag & drop (apk, split APKs, xapk + OBB), install error explanations and retries
 - [x] Phase 5: snapshots (save/load/delete, quick-boot state), adb root on Default/Google APIs images
 - [x] Phase 6: screenshot/record, wipe/duplicate/rename, Settings page (app theme, emulator window theme, capture folder)
+
+## License
+
+DroidLauncher is released under the [MIT License](LICENSE). The Android SDK, emulator and system images it downloads
+are Google's and come with their own terms, which DroidLauncher shows you before installing them.
+
