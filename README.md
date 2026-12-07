@@ -51,8 +51,20 @@ dotnet test
    1. read Google's official index `https://dl.google.com/android/repository/repository2-3.xml`,
    2. download the newest stable Command-line Tools for Windows and **verify its SHA-1**,
    3. extract it to `<sdk>\cmdline-tools\latest`,
-   4. show every SDK license in full and accept only what you click **Accept** on,
-   5. run `sdkmanager --install platform-tools emulator` with a live progress bar.
+   4. ask for your consent to the SDK licenses (see below),
+   5. install `platform-tools` and `emulator` with a live progress bar.
+
+   The SDK must live in its **own folder** (for example `E:\Android\Sdk`), never a drive root like `E:\`:
+   the tools scan everything inside the SDK folder and crash on protected folders such as `$RECYCLE.BIN`.
+   If the SDK is at a drive root, the Setup page offers to move the SDK folders into a proper one.
+
+   **Command-line Tools 24+ and the Android CLI:** from version 24, `sdkmanager` is deprecated and is only
+   a wrapper around Google's new **Android CLI** (`cmdline-tools\latest\bin\android.exe`, `android sdk …`).
+   DroidLauncher detects it and calls `android.exe --no-metrics sdk install …` directly (no usage statistics
+   are sent). The Android CLI no longer asks y/N per license, so DroidLauncher shows the
+   [Android SDK Terms](https://developer.android.com/studio/terms) once and installs only after you click
+   **I agree**. With older Command-line Tools, the classic `sdkmanager --licenses` flow is used, with every
+   license shown in full. `avdmanager` (still Java-based) is unchanged.
 3. **Hardware acceleration**: WMI (BIOS virtualization flag, hypervisor present), AEHD service check,
    and `emulator -accel-check`, with step-by-step advice when something is missing.
 
