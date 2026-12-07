@@ -88,6 +88,14 @@ public sealed class AdbService
         return _runner.RunAsync(_env.AdbPath, ["-s", serial, "push", local, remote], o, ct);
     }
 
+    /// <summary>adb pull REMOTE LOCAL: copies a file from the device to this PC.</summary>
+    public Task<ProcessResult> PullAsync(string serial, string remote, string local, CancellationToken ct = default) =>
+        _runner.RunAsync(_env.AdbPath, ["-s", serial, "pull", remote, local], Options(log: false), ct);
+
+    /// <summary>Runs "adb -s SERIAL ARGS…" as-is (for long-running commands such as screenrecord).</summary>
+    public Task<ProcessResult> RunAsync(string serial, IEnumerable<string> args, CancellationToken ct = default) =>
+        _runner.RunAsync(_env.AdbPath, ["-s", serial, .. args], Options(log: true), ct);
+
     public Task<ProcessResult> UninstallAsync(string serial, string package, CancellationToken ct = default) =>
         _runner.RunAsync(_env.AdbPath, ["-s", serial, "uninstall", package], Options(log: true), ct);
 
