@@ -42,6 +42,9 @@ public sealed partial class SetupViewModel : BusyViewModel
     public ObservableCollection<string> AccelAdvice { get; } = [];
 
     [ObservableProperty] private bool _isReady;
+
+    /// <summary>Command-line Tools, Platform-Tools and the Emulator are all present (quick file check).</summary>
+    public bool IsSdkInstalled => _env.Sdk?.IsComplete == true;
     [ObservableProperty] private bool _canEnableWhpx;
 
     public SetupViewModel(AppLog log, IDialogService dialogs, SdkEnvironment env, SettingsStore settings,

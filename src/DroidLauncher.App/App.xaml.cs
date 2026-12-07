@@ -77,7 +77,7 @@ public partial class App : Application
         if (p >= 0 && p + 1 < e.Args.Length && int.TryParse(e.Args[p + 1], out var page))
         {
             var main = _services.GetRequiredService<MainViewModel>();
-            if (page >= 0 && page < main.NavItems.Count) main.SelectedItem = main.NavItems[page];
+            if (page >= 0 && page < main.AllItems.Count) main.Navigate(main.AllItems[page]);
         }
         var i = Array.IndexOf(e.Args, "--screenshot");
         if (i >= 0 && i + 1 < e.Args.Length) _ = SaveScreenshotAndExitAsync(window, e.Args[i + 1]);
