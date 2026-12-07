@@ -2,7 +2,9 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using DroidLauncher.Core.Adb;
 using DroidLauncher.Core.Apps;
+using DroidLauncher.Core.Snapshots;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -81,6 +83,8 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
     private readonly SdkEnvironment _env;
     private readonly EmulatorService _emulators;
     private readonly AppInstaller _installer;
+    private readonly SnapshotService _snapshots;
+    private readonly RootService _root;
     private IReadOnlyList<DeviceProfile> _allDevices = [];
     private bool _nameEditedByUser;
 
@@ -104,9 +108,12 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
     [ObservableProperty] private AvdSettingsEditor? _newSettings;
 
     public DevicesViewModel(AppLog log, IDialogService dialogs, AvdRepository repo, AvdManagerService avdManager,
-        SystemImageService images, SdkEnvironment env, EmulatorService emulators, AppInstaller installer) : base(log, dialogs)
+        SystemImageService images, SdkEnvironment env, EmulatorService emulators, AppInstaller installer,
+        SnapshotService snapshots, RootService root) : base(log, dialogs)
     {
         _installer = installer;
+        _snapshots = snapshots;
+        _root = root;
         _repo = repo;
         _avdManager = avdManager;
         _images = images;
@@ -454,6 +461,7 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
                 : null;
         }
         if (value is not null) IsCreating = false;
+        OnSelectedForTools(value);
     }
 
     // ───────────── Settings editor ─────────────

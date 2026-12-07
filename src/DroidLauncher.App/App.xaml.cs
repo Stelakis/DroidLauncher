@@ -14,6 +14,7 @@ using DroidLauncher.Core.Logging;
 using DroidLauncher.Core.Processes;
 using DroidLauncher.Core.Sdk;
 using DroidLauncher.Core.Settings;
+using DroidLauncher.Core.Snapshots;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DroidLauncher.App;
@@ -57,6 +58,8 @@ public partial class App : Application
         services.AddSingleton<AdbService>();
         services.AddSingleton<EmulatorService>();
         services.AddSingleton<AppInstaller>();
+        services.AddSingleton<SnapshotService>();
+        services.AddSingleton<RootService>();
 
         // UI
         services.AddSingleton<IDialogService, DialogService>();

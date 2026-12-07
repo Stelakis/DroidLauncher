@@ -159,6 +159,72 @@
                             </StackPanel>
                         </StackPanel>
                     </Border>
+                    <!-- Snapshots (Phase 5) -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Refresh" Command="{Binding ReloadSnapshotsCommand}" Margin="0" />
+                                <TextBlock Text="Snapshots" Style="{StaticResource CardTitle}" />
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                       Text="A snapshot saves the device's complete state (open apps, memory, screen), so you can jump back to that moment in seconds. Saving and loading work while the device is running." />
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0" IsEnabled="{Binding Selected.CanShell, FallbackValue=False}">
+                                <TextBox Text="{Binding NewSnapshotName, UpdateSourceTrigger=PropertyChanged}" Width="240" VerticalAlignment="Center" />
+                                <Button Command="{Binding SaveSnapshotCommand}" Style="{StaticResource Accent}" Margin="8,0,0,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE105;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <TextBlock Text="Save snapshot" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                            <TextBlock Text="{Binding NewSnapshotProblem}" Foreground="#E84A4F" Margin="0,4,0,0"
+                                       Visibility="{Binding NewSnapshotProblem, Converter={StaticResource NullToCollapsed}}" />
+
+                            <ItemsControl ItemsSource="{Binding Snapshots}" Margin="0,10,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:SnapshotRow}">
+                                        <DockPanel Margin="0,4">
+                                            <Border DockPanel.Dock="Left" Width="40" Height="72" Margin="0,0,12,0" CornerRadius="4" Background="#22888888" ClipToBounds="True">
+                                                <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
+                                            </Border>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Button Content="Load" Margin="0,0,8,0"
+                                                        Command="{Binding DataContext.LoadSnapshotCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                                        IsEnabled="{Binding DataContext.Selected.CanShell, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        Visibility="{Binding Info.IsQuickBoot, Converter={StaticResource InverseBoolToVis}}"
+                                                        ToolTip="Jump back to this state (the device must be running)" />
+                                                <Button Content="Delete…" Margin="0"
+                                                        Command="{Binding DataContext.DeleteSnapshotCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                            </StackPanel>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Details}" Style="{StaticResource Hint}" FontSize="12" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="No snapshots yet." Style="{StaticResource Hint}" Margin="0,6,0,0"
+                                       Visibility="{Binding Snapshots.Count, Converter={StaticResource ZeroToVisible}}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Root (Phase 5) -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="Root access (adb root)" Style="{StaticResource CardTitle}" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="{Binding RootButtonText}" Command="{Binding ToggleRootCommand}"
+                                        IsEnabled="{Binding CanToggleRoot}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock TextWrapping="Wrap" VerticalAlignment="Center">
+                                    <Run Text="ROOT  " FontWeight="Bold" Foreground="#E8A33D" /><Run Text="{Binding RootText, Mode=OneWay}" />
+                                </TextBlock>
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource Hint}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
+                                       Text="adb root restarts the adb daemon inside Android as the root user. It's possible on Default and Google APIs images (userdebug builds), not on Google Play images. It doesn't root apps on the device." />
+                        </StackPanel>
+                    </Border>
+
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Settings (config.ini)" Style="{StaticResource CardTitle}" />
