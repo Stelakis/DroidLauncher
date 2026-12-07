@@ -36,6 +36,47 @@ public sealed class AdbService
         return r.Success ? r.StdOut.Trim() : null;
     }
 
+    /// <summary>adb devices → (serial, state) pairs. State is "device" (ready), "offline", "unauthorized", …</summary>
+    public async Task<IReadOnlyList<(string Serial, string State)>> DevicesAsync(CancellationToken ct = default)
+    {
+        var r = await _runner.RunAsync(_env.AdbPath, ["devices"], Options(log: false), ct);
+        return ParseDevices(r.StdOut);
+    }
+
+    /// <summary>
+    /// "adb emu …" sends a command to the emulator's console port (the even port, e.g. 5554).
+    /// adb handles the console's login token for us. "avd name" returns the AVD's name, followed by "OK".
+    /// </summary>
+    public async Task<string?> EmuAvdNameAsync(string serial, CancellationToken ct = default)
+    {
+        var r = await _runner.RunAsync(_env.AdbPath, ["-s", serial, "emu", "avd", "name"], Options(log: false), ct);
+        return r.Success ? ParseEmuAvdName(r.StdOut) : null;
+    }
+
+    /// <summary>
+    /// "adb emu kill" asks the emulator to shut down cleanly, like closing its window:
+    /// it saves the quick-boot state first, so the next Launch is fast.
+    /// </summary>
+    public async Task<bool> EmuKillAsync(string serial, CancellationToken ct = default)
+    {
+        var r = await _runner.RunAsync(_env.AdbPath, ["-s", serial, "emu", "kill"], Options(log: true), ct);
+        return r.Success;
+    }
+
+    internal static IReadOnlyList<(string Serial, string State)> ParseDevices(string output)
+    {
+        var list = new List<(string, string)>();
+        foreach (var raw in output.Split('\n'))
+        {
+            var parts = raw.Trim().Split('\t', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length >= 2) list.Add((parts[0].Trim(), parts[1].Trim()));
+        }
+        return list;
+    }
+
+    internal static string? ParseEmuAvdName(string output) =>
+        output.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0 && l != "OK" && !l.StartsWith("KO", StringComparison.Ordinal));
+
     private ProcessOptions Options(bool log)
     {
         var o = _env.CreateOptions("adb");

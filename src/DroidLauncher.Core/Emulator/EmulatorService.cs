@@ -130,7 +130,12 @@ public sealed class EmulatorService
             await Task.Delay(300); // let the last output lines arrive
             var code = SafeExitCode(process);
 
-            if (session.State == EmulatorState.Running)
+            if (session.StopRequested)
+            {
+                _log.Info($"\"{session.AvdName}\" stopped.");
+                session.Set(EmulatorState.Stopped, "Stopped");
+            }
+            else if (session.State == EmulatorState.Running)
             {
                 _log.Info($"\"{session.AvdName}\" was closed (emulator exit code {code}).");
                 session.Set(EmulatorState.Stopped, "Stopped");
@@ -151,6 +156,130 @@ public sealed class EmulatorService
         {
             process.Dispose();
         }
+    }
+
+    // ───────────── Running emulators (Phase 3) ─────────────
+
+    private readonly ConcurrentDictionary<string, string> _serialCache = new(StringComparer.OrdinalIgnoreCase);
+    private DateTime _lastDiscovery = DateTime.MinValue;
+    private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Every emulator running on this PC, including ones started by Android Studio, the command line,
+    /// or an earlier DroidLauncher session. Processes come from WMI; adb serials from our own sessions,
+    /// or for the others from "adb devices" + "adb emu avd name".
+    /// </summary>
+    public async Task<IReadOnlyList<RunningEmulator>> GetRunningAsync(CancellationToken ct = default)
+    {
+        var procs = await Task.Run(_repo.RunningAvdProcesses, ct);
+        var groups = procs.GroupBy(p => p.AvdName, StringComparer.OrdinalIgnoreCase).ToList();
+
+        var running = groups.Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var stale in _serialCache.Keys.Where(k => !running.Contains(k)).ToList()) _serialCache.TryRemove(stale, out _);
+        if (running.Any(n => SerialOf(n) is null)) await DiscoverSerialsAsync(force: false, ct);
+
+        return groups.Select(g => new RunningEmulator(
+            g.Key, SerialOf(g.Key), g.Sum(p => p.MemoryMb), g.Select(p => p.ProcessId).ToList(),
+            GetSession(g.Key) is { IsActive: true } s ? s : null)).ToList();
+    }
+
+    private string? SerialOf(string avdName) =>
+        GetSession(avdName) is { IsActive: true } s ? s.Serial : _serialCache.GetValueOrDefault(avdName);
+
+    private async Task DiscoverSerialsAsync(bool force, CancellationToken ct)
+    {
+        // Throttled: the Devices page refreshes every few seconds and adb calls take ~50 ms each.
+        if (_env.Sdk?.Adb is null || (!force && DateTime.Now - _lastDiscovery < TimeSpan.FromSeconds(10))) return;
+        _lastDiscovery = DateTime.Now;
+        try
+        {
+            foreach (var (serial, _) in await _adb.DevicesAsync(ct))
+            {
+                if (!serial.StartsWith("emulator-", StringComparison.Ordinal) || _serialCache.Values.Contains(serial)) continue;
+                var name = await _adb.EmuAvdNameAsync(serial, ct);
+                if (name is not null) _serialCache[name] = serial;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log.Write(LogLevel.Debug, "app", $"adb discovery failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Stops an emulator cleanly ("adb emu kill", which saves the quick-boot state first), then waits
+    /// for its processes to exit. Returns false if it didn't stop in time; the caller can then offer <see cref="ForceStop"/>.
+    /// </summary>
+    public async Task<bool> StopAsync(string avdName, CancellationToken ct = default)
+    {
+        var session = GetSession(avdName) is { IsActive: true } s ? s : null;
+        if (session is not null) session.StopRequested = true;
+
+        // Still starting: adb can't reach it yet and there's no state worth saving, so just end it.
+        if (session?.State == EmulatorState.Starting)
+        {
+            ForceStop(avdName);
+            return true;
+        }
+
+        var serial = SerialOf(avdName);
+        if (serial is null)
+        {
+            await DiscoverSerialsAsync(force: true, ct);
+            serial = SerialOf(avdName);
+        }
+        if (serial is null)
+        {
+            _log.Warn($"Can't reach \"{avdName}\" through adb, so it can't be stopped cleanly.");
+            return false;
+        }
+
+        _log.Info($"Stopping \"{avdName}\" ({serial}); the emulator saves its state first, this can take a few seconds…");
+        session?.Set(session.State, "Stopping…");
+        await _adb.EmuKillAsync(serial, ct);
+
+        var deadline = DateTime.Now + StopTimeout;
+        while (DateTime.Now < deadline)
+        {
+            await Task.Delay(500, ct);
+            if (!_repo.RunningAvdNames().Contains(avdName)) return true;
+        }
+        _log.Warn($"\"{avdName}\" did not stop within {StopTimeout.TotalSeconds:0} s.");
+        return false;
+    }
+
+    /// <summary>Ends the emulator's processes immediately, like Task Manager's "End task". Unsaved state is lost.</summary>
+    public void ForceStop(string avdName)
+    {
+        if (GetSession(avdName) is { } s) s.StopRequested = true;
+        foreach (var p in _repo.RunningAvdProcesses().Where(p => p.AvdName.Equals(avdName, StringComparison.OrdinalIgnoreCase)))
+        {
+            try
+            {
+                using var proc = System.Diagnostics.Process.GetProcessById(p.ProcessId);
+                proc.Kill(entireProcessTree: true);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { /* already gone */ }
+        }
+        _log.Warn($"Force-stopped \"{avdName}\".");
+    }
+
+    /// <summary>
+    /// Opens an interactive "adb shell" (a Linux command line inside Android) in its own console window.
+    /// The window stays open with "pause" only if adb fails, so you can read the error.
+    /// </summary>
+    public void OpenShell(string avdName, string serial)
+    {
+        var adb = ProcessRunner.QuoteForCmd(_env.AdbPath);
+        var psi = new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+            Arguments = $"/d /s /c \"title adb shell - {avdName} ({serial}) & {adb} -s {serial} shell || pause\"",
+            UseShellExecute = false,
+            CreateNoWindow = false, // a console program started from a window app gets its own console window
+        };
+        _log.Info($"Opening adb shell for \"{avdName}\" ({serial})");
+        System.Diagnostics.Process.Start(psi)?.Dispose();
     }
 
     private static int? SafeExitCode(System.Diagnostics.Process p)

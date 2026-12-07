@@ -24,6 +24,9 @@ public enum EmulatorState
     Failed,
 }
 
+/// <summary>A running emulator, whoever started it. <see cref="Session"/> is set when DroidLauncher started it.</summary>
+public sealed record RunningEmulator(string AvdName, string? Serial, int MemoryMb, IReadOnlyList<int> ProcessIds, EmulatorSession? Session);
+
 /// <summary>One emulator that DroidLauncher started, and how far its boot has come.</summary>
 public sealed class EmulatorSession
 {
@@ -50,6 +53,8 @@ public sealed class EmulatorSession
     public bool IsActive => State is EmulatorState.Starting or EmulatorState.Booting or EmulatorState.Running;
 
     internal Process? Process { get; set; }
+    /// <summary>Set by Stop: an exit during boot is then expected, not an error.</summary>
+    internal bool StopRequested { get; set; }
 
     /// <summary>Raised on a background thread whenever State or StatusText changes.</summary>
     public event Action<EmulatorSession>? Changed;

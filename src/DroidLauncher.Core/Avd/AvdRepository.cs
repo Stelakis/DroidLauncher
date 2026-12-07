@@ -70,29 +70,38 @@ public sealed class AvdRepository
         return new SystemImage(parts[1], parts[2], parts[3], "", "");
     }
 
+    /// <summary>Names of AVDs that are running right now.</summary>
+    public IReadOnlySet<string> RunningAvdNames() =>
+        RunningAvdProcesses().Select(p => p.AvdName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
-    /// Names of AVDs that are running right now. The emulator's engine process
-    /// (qemu-system-x86_64.exe, started by emulator.exe) has "-avd NAME" on its command line.
+    /// Every emulator process on this PC. A running AVD is two processes: emulator.exe (the launcher) and its
+    /// child qemu-system-x86_64.exe (the engine that actually runs Android, and holds the guest's RAM).
+    /// Both have "-avd NAME" on their command line, which is how we know which AVD they belong to.
+    /// WMI (Windows Management Instrumentation) lets us read other processes' command lines.
     /// </summary>
-    public IReadOnlySet<string> RunningAvdNames()
+    public IReadOnlyList<AvdProcess> RunningAvdProcesses()
     {
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var list = new List<AvdProcess>();
         try
         {
             using var q = new ManagementObjectSearcher(
-                "SELECT CommandLine FROM Win32_Process WHERE Name LIKE 'qemu-system-%' OR Name = 'emulator.exe'");
+                "SELECT ProcessId, CommandLine, WorkingSetSize FROM Win32_Process WHERE Name LIKE 'qemu-system-%' OR Name = 'emulator.exe'");
             foreach (var p in q.Get())
             {
                 var cmd = p["CommandLine"] as string;
                 var name = cmd is null ? null : ExtractAvdName(cmd);
-                if (name is not null) names.Add(name);
+                if (name is null) continue;
+                var pid = Convert.ToInt32(p["ProcessId"]);
+                var ws = Convert.ToInt64(p["WorkingSetSize"] ?? 0L);
+                list.Add(new AvdProcess(name, pid, (int)(ws / 1024 / 1024)));
             }
         }
         catch (Exception ex)
         {
             _log.Error("Could not list running emulator processes", ex);
         }
-        return names;
+        return list;
     }
 
     internal static string? ExtractAvdName(string commandLine)

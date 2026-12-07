@@ -14,6 +14,9 @@ public sealed record AvdInfo(string Name, string Directory, string? DisplayName,
     public string AndroidVersion => Image?.Api.FriendlyName ?? "Unknown system image";
 }
 
+/// <summary>One emulator process (launcher or engine) and the RAM it uses right now (working set).</summary>
+public sealed record AvdProcess(string AvdName, int ProcessId, int MemoryMb);
+
 public static class SystemInfo
 {
     /// <summary>Total physical RAM in MB.</summary>
