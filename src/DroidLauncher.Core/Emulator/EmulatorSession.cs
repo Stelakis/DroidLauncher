@@ -33,13 +33,18 @@ public sealed class EmulatorSession
     private const int KeepLines = 60;
     private readonly Queue<string> _recent = new();
 
-    internal EmulatorSession(string avdName, int consolePort)
+    internal EmulatorSession(string avdName, string avdDirectory, int consolePort)
     {
         AvdName = avdName;
+        AvdDirectory = avdDirectory;
         ConsolePort = consolePort;
     }
 
     public string AvdName { get; }
+    /// <summary>The AVD's folder (NAME.avd), where the quick-boot snapshot lives.</summary>
+    public string AvdDirectory { get; }
+    /// <summary>True once Android reported sys.boot_completed=1 in this run.</summary>
+    public bool HasBooted { get; private set; }
     public int ConsolePort { get; }
     /// <summary>The name adb uses for this device, e.g. emulator-5554.</summary>
     public string Serial => $"emulator-{ConsolePort}";
@@ -62,6 +67,7 @@ public sealed class EmulatorSession
     internal void Set(EmulatorState state, string text, string? error = null)
     {
         if (State == state && StatusText == text) return;
+        if (state == EmulatorState.Running) HasBooted = true;
         State = state;
         StatusText = text;
         ErrorMessage = error;

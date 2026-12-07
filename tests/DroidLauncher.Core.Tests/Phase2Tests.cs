@@ -40,6 +40,52 @@ public class EmulatorArgsTests
         Assert.Contains("-no-snapshot-load", EmulatorService.BuildArgs("Pixel_7", 5554, BootMode.Cold));
 }
 
+public class StuckBootTests
+{
+    private static readonly string[] SnapshotFailed =
+        ["INFO         | Loading snapshot 'default_boot'...", "WARNING      | Error -5 while loading VM state", "WARNING      | Failed to load snapshot 'default_boot'"];
+
+    [Fact]
+    public void Broken_quickboot_is_reported_after_90_seconds()
+    {
+        Assert.Null(EmulatorService.StuckHint(EmulatorState.Starting, TimeSpan.FromSeconds(60), SnapshotFailed));
+        Assert.Contains("Cold boot", EmulatorService.StuckHint(EmulatorState.Starting, TimeSpan.FromSeconds(100), SnapshotFailed));
+    }
+
+    [Fact]
+    public void Normal_first_boot_gets_three_minutes()
+    {
+        Assert.Null(EmulatorService.StuckHint(EmulatorState.Starting, TimeSpan.FromSeconds(150), []));
+        Assert.NotNull(EmulatorService.StuckHint(EmulatorState.Starting, TimeSpan.FromMinutes(4), []));
+    }
+
+    [Fact]
+    public void Booting_device_is_only_flagged_after_four_minutes()
+    {
+        Assert.Null(EmulatorService.StuckHint(EmulatorState.Booting, TimeSpan.FromMinutes(3), SnapshotFailed));
+        Assert.NotNull(EmulatorService.StuckHint(EmulatorState.Booting, TimeSpan.FromMinutes(5), []));
+    }
+
+    [Fact]
+    public void Only_a_snapshot_written_during_this_run_counts_as_unfinished()
+    {
+        var dir = Directory.CreateTempSubdirectory("dl-snap-").FullName;
+        try
+        {
+            var file = Path.Combine(dir, "snapshot.pb");
+            File.WriteAllText(file, "x");
+            File.SetLastWriteTime(file, DateTime.Now.AddHours(-20)); // yesterday's good save
+            var launchedAt = DateTime.Now.AddMinutes(-1);
+            Assert.False(EmulatorService.SnapshotWrittenSince(dir, launchedAt));
+
+            File.SetLastWriteTime(file, DateTime.Now); // rewritten by this run
+            Assert.True(EmulatorService.SnapshotWrittenSince(dir, launchedAt));
+            Assert.False(EmulatorService.SnapshotWrittenSince(Path.Combine(dir, "missing"), launchedAt));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+}
+
 public class EmulatorErrorTranslatorTests
 {
     [Theory]

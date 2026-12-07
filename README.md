@@ -120,6 +120,13 @@ dotnet test
 - The emulator's output streams into the log panel. If it quits before Android has booted, its last lines are
   turned into a readable message (no hardware acceleration, not enough disk space, missing system image, graphics
   failure, …), and the raw output stays in the log.
+- **Half-booted quick-boot states are discarded.** The emulator saves its state (`snapshots\default_boot`) every
+  time it exits, even when Android hadn't finished booting, for example if it's stopped or closed during the first
+  boot. Such a state can make the next quick boot hang ("Failed to load snapshot"). So if an emulator exits before
+  reaching *Running*, DroidLauncher deletes the state written during that run, and the next launch is a full boot.
+  An older, good state is never touched.
+- **Stuck boots are pointed out:** if Android hasn't answered adb after 3 minutes, or 90 s after a failed snapshot
+  load, the device shows *Not responding … Stop it, then use Cold boot*.
 - Emulators keep running when you close DroidLauncher; it finds them again when you reopen it.
 
 ## Running several emulators (Phase 3)

@@ -56,7 +56,7 @@ public sealed class EmulatorService
 
         var reserved = _sessions.Values.Where(s => s.IsActive).Select(s => s.ConsolePort);
         var port = EmulatorPorts.FindFree(EmulatorPorts.ListeningPorts(), reserved);
-        var session = new EmulatorSession(avd.Name, port);
+        var session = new EmulatorSession(avd.Name, avd.Directory, port);
         session.Changed += s => SessionChanged?.Invoke(s);
 
         var args = BuildArgs(avd.Name, port, mode);
@@ -115,13 +115,18 @@ public sealed class EmulatorService
                     session.Set(EmulatorState.Running, "Running");
                     break;
                 }
-                if (booted is not null) session.Set(EmulatorState.Booting, "Booting Android…");
+                if (booted is not null && session.State == EmulatorState.Starting) session.Set(EmulatorState.Booting, "Booting Android…");
 
-                if (!slowHintShown && DateTime.Now - session.StartedAt > SlowBootHint)
+                // Still no answer from Android at all? Say so in the UI, with the usual fix.
+                var hint = StuckHint(session.State, DateTime.Now - session.StartedAt, session.RecentOutput());
+                if (hint is not null && !session.StopRequested)
                 {
-                    slowHintShown = true;
-                    _log.Warn($"\"{session.AvdName}\" is taking unusually long to boot. A cold boot of a new device can take several minutes; " +
-                              "if it never finishes, try Graphics = Software in its settings, or check the acceleration on the Setup page.");
+                    session.Set(session.State, hint);
+                    if (!slowHintShown)
+                    {
+                        slowHintShown = true;
+                        _log.Warn($"\"{session.AvdName}\": {hint}");
+                    }
                 }
                 await Task.Delay(PollInterval);
             }
@@ -129,6 +134,10 @@ public sealed class EmulatorService
             await process.WaitForExitAsync();
             await Task.Delay(300); // let the last output lines arrive
             var code = SafeExitCode(process);
+
+            // The emulator saves its quick-boot state whenever it exits. If Android never finished booting,
+            // that state is a half-started (or half-written) machine, and the next quick boot can hang on it.
+            if (!session.HasBooted) DiscardUnfinishedQuickBoot(session);
 
             if (session.StopRequested)
             {
@@ -156,6 +165,56 @@ public sealed class EmulatorService
         {
             process.Dispose();
         }
+    }
+
+    /// <summary>
+    /// Status text for a boot that seems stuck, or null. "Starting" means adb hasn't been able to talk to Android
+    /// at all yet: a new device usually gets past that within a minute, a quick boot within seconds.
+    /// </summary>
+    internal static string? StuckHint(EmulatorState state, TimeSpan elapsed, IReadOnlyList<string> recentOutput)
+    {
+        if (state != EmulatorState.Starting) return elapsed > SlowBootHint
+            ? "Still booting… (unusually slow; if it never finishes: Stop, then Cold boot)"
+            : null;
+        var snapshotFailed = recentOutput.Any(l => l.Contains("Failed to load snapshot", StringComparison.OrdinalIgnoreCase));
+        if (snapshotFailed && elapsed > TimeSpan.FromSeconds(90))
+            return "Not responding: its saved quick-boot state could not be loaded. Stop it, then use Cold boot.";
+        if (elapsed > TimeSpan.FromMinutes(3))
+            return "Not responding yet. If nothing happens in the emulator window: Stop, then Cold boot.";
+        return null;
+    }
+
+    private void DiscardUnfinishedQuickBoot(EmulatorSession session)
+    {
+        var dir = Path.Combine(session.AvdDirectory, "snapshots", "default_boot");
+        if (!SnapshotWrittenSince(dir, session.StartedAt)) return; // an older, good save: keep it
+
+        // The engine may hold the files for a moment after it exited.
+        for (int attempt = 1; attempt <= 5; attempt++)
+        {
+            try
+            {
+                Directory.Delete(dir, recursive: true);
+                _log.Info($"Deleted the quick-boot state of \"{session.AvdName}\": it was saved before Android had finished booting. " +
+                          "The next launch will be a full (cold) boot.");
+                return;
+            }
+            catch (IOException) when (attempt < 5) { Thread.Sleep(500); }
+            catch (UnauthorizedAccessException) when (attempt < 5) { Thread.Sleep(500); }
+            catch (Exception ex)
+            {
+                _log.Warn($"Could not delete the unfinished quick-boot state in {dir}: {ex.Message}. Use Cold boot next time.");
+                return;
+            }
+        }
+    }
+
+    /// <summary>True if the quick-boot snapshot folder exists and any file in it changed at or after <paramref name="since"/>.</summary>
+    internal static bool SnapshotWrittenSince(string snapshotDir, DateTime since)
+    {
+        if (!Directory.Exists(snapshotDir)) return false;
+        var latest = Directory.EnumerateFiles(snapshotDir).Select(File.GetLastWriteTime).DefaultIfEmpty(DateTime.MinValue).Max();
+        return latest >= since.AddSeconds(-2); // small margin for file-system timestamp precision
     }
 
     // ───────────── Running emulators (Phase 3) ─────────────
