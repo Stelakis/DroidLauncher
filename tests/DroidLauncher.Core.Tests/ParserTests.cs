@@ -77,6 +77,15 @@ public class SdkManagerProgressTests
         Assert.Equal(text, t);
     }
 
+    [Theory]
+    [InlineData("Downloading platform-tools 37.0.0: 45%", 45)]
+    [InlineData("Installing emulator (12.5%)", 12)]
+    public void Parses_other_percent_formats(string line, int pct)
+    {
+        Assert.True(SdkManagerService.TryParseProgress(line, out var p, out _));
+        Assert.Equal(pct, p);
+    }
+
     [Fact]
     public void Ignores_normal_lines() =>
         Assert.False(SdkManagerService.TryParseProgress("Installing Android Emulator in C:\\sdk\\emulator", out _, out _));

@@ -126,5 +126,49 @@ public sealed class SdkLocatorTests : IDisposable
         Assert.Contains(Path.Combine("cmdline-tools", "19.0"), info.SdkManager);
     }
 
+    [Fact]
+    public void Detects_new_android_cli()
+    {
+        var bin = Path.Combine(_root, "cmdline-tools", "latest", "bin");
+        Directory.CreateDirectory(bin);
+        foreach (var f in new[] { "sdkmanager.bat", "avdmanager.bat", "android.exe" }) File.WriteAllText(Path.Combine(bin, f), "");
+        Assert.Equal(Path.Combine(bin, "android.exe"), SdkLocator.Inspect(_root, "test").AndroidCli);
+    }
+
+    [Theory]
+    [InlineData("E:\\")]
+    [InlineData("E:")]
+    [InlineData("C:\\")]
+    public void Drive_root_is_not_a_valid_sdk_folder(string path)
+    {
+        Assert.Contains("root of a drive", SdkLocator.ValidateSdkPath(path));
+        Assert.Equal(Path.Combine(Path.GetPathRoot(Path.GetFullPath(path))!, "Android", "Sdk"), SdkLocator.SuggestSdkPath(path));
+    }
+
+    [Fact]
+    public void Non_ascii_path_is_rejected() =>
+        Assert.Contains("non-English", SdkLocator.ValidateSdkPath("C:\\Χρήστες\\Sdk"));
+
+    [Fact]
+    public void Normal_folder_is_valid() => Assert.Null(SdkLocator.ValidateSdkPath("E:\\Android\\Sdk"));
+
+    [Fact]
+    public void Relocator_moves_only_sdk_folders()
+    {
+        var from = Path.Combine(_root, "drive");
+        var to = Path.Combine(_root, "drive", "Android", "Sdk");
+        Directory.CreateDirectory(Path.Combine(from, "cmdline-tools", "latest"));
+        Directory.CreateDirectory(Path.Combine(from, "SteamLibrary"));
+
+        var movable = SdkRelocator.FindMovable(from, to);
+        Assert.Equal(["cmdline-tools"], movable);
+
+        using var log = new AppLog(Path.Combine(_root, "logs"));
+        SdkRelocator.Move(from, to, movable, log);
+        Assert.True(Directory.Exists(Path.Combine(to, "cmdline-tools", "latest")));
+        Assert.True(Directory.Exists(Path.Combine(from, "SteamLibrary")));
+        Assert.False(Directory.Exists(Path.Combine(from, "cmdline-tools")));
+    }
+
     public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
 }
