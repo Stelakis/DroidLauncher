@@ -42,16 +42,25 @@ dotnet run --project src/DroidLauncher.App
 dotnet test
 ```
 
-### Single .exe
+### Installer and single .exe
 
 ```powershell
-.\publish.ps1
+winget install JRSoftware.InnoSetup   # once: the installer compiler
+.\publish.ps1                         # or .\publish.ps1 -NoInstaller for just the exe
 ```
 
-This creates `dist\DroidLauncher.exe` (about 60 MB): one self-contained file with the .NET runtime inside, so it runs on
-any 64-bit Windows 10/11 PC without installing .NET. Copy it anywhere and double-click it. The first start takes a
-few seconds longer, because the exe unpacks WPF's native libraries to a cache folder. The icon is
-`src/DroidLauncher.App/Assets/app.ico` (16–256 px, made from `icon.png`).
+This creates two files in `dist\`:
+
+| File | What it is |
+|---|---|
+| `DroidLauncher-Setup-<version>.exe` | **The installer** (recommended for users). Lets you pick *Install for me only* (no admin rights, `%LOCALAPPDATA%\Programs\DroidLauncher`) or *for all users* (admin, `C:\Program Files\DroidLauncher`). Adds a Start menu shortcut, an optional desktop shortcut and an uninstaller in Settings → Apps. Uninstalling asks whether to also delete DroidLauncher's settings and logs. Virtual devices, the SDK and screenshots are never touched. |
+| `DroidLauncher.exe` | Portable version: one self-contained file with the .NET runtime inside. Copy it anywhere and run it. |
+
+Neither needs .NET installed. The first start takes a few seconds longer, because the exe unpacks WPF's native
+libraries to a cache folder. The installer script is `installer/DroidLauncher.iss` (Inno Setup 6). The version comes
+from `<Version>` in `DroidLauncher.App.csproj`. The icon is `src/DroidLauncher.App/Assets/app.ico` (16–256 px).
+
+Silent install (for scripts): `DroidLauncher-Setup-<version>.exe /VERYSILENT /CURRENTUSER`.
 
 ## Setup flow (Phase 0)
 
