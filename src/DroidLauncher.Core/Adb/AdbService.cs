@@ -63,6 +63,34 @@ public sealed class AdbService
         return r.Success;
     }
 
+    /// <summary>
+    /// adb install [flags] app.apk                 one APK
+    /// adb install-multiple [flags] a.apk b.apk …   several APKs that form one app (split APK), installed atomically
+    /// adb copies ("streams") the files to the device and Android's PackageManager installs them.
+    /// </summary>
+    public Task<ProcessResult> InstallAsync(string serial, IReadOnlyList<string> apks, IEnumerable<string> flags, CancellationToken ct = default)
+    {
+        var args = new List<string> { "-s", serial, apks.Count > 1 ? "install-multiple" : "install" };
+        args.AddRange(flags);
+        args.AddRange(apks);
+        return _runner.RunAsync(_env.AdbPath, args, Options(log: true), ct);
+    }
+
+    /// <summary>adb push LOCAL REMOTE: copies a file to the device. <paramref name="onPercent"/> gets adb's "[ 42%]" progress.</summary>
+    public Task<ProcessResult> PushAsync(string serial, string local, string remote, Action<int>? onPercent, CancellationToken ct = default)
+    {
+        var o = Options(log: false); // progress lines would flood the log
+        o.OnLine = line =>
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(line, @"\[\s*(\d+)%\]");
+            if (m.Success) onPercent?.Invoke(int.Parse(m.Groups[1].Value));
+        };
+        return _runner.RunAsync(_env.AdbPath, ["-s", serial, "push", local, remote], o, ct);
+    }
+
+    public Task<ProcessResult> UninstallAsync(string serial, string package, CancellationToken ct = default) =>
+        _runner.RunAsync(_env.AdbPath, ["-s", serial, "uninstall", package], Options(log: true), ct);
+
     internal static IReadOnlyList<(string Serial, string State)> ParseDevices(string output)
     {
         var list = new List<(string, string)>();
