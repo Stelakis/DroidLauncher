@@ -3,7 +3,7 @@
 A Windows desktop manager and launcher for the **official Android Emulator**. It is a friendly front end for
 Google's own SDK tools (`sdkmanager`, `avdmanager`, `emulator.exe`, `adb`). It does **not** contain an emulator of its own.
 
-> Status: **Phase 0** (environment check and setup wizard). Later phases add system images, AVD creation,
+> Status: **Phase 1** (setup wizard, system images, virtual device creation and settings). Next phases add
 > launching, multi-instance, APK drag & drop, snapshots and root. See the roadmap below.
 
 ![Setup page](docs/screenshots/01-setup-fresh.png)
@@ -68,6 +68,38 @@ dotnet test
 3. **Hardware acceleration**: WMI (BIOS virtualization flag, hypervisor present), AEHD service check,
    and `emulator -accel-check`, with step-by-step advice when something is missing.
 
+## System images (Phase 1)
+
+![System images](docs/screenshots/02-system-images.png)
+
+- Lists every **x86_64** system image, grouped by Android version ("Android 16 (API 36)"), newest first.
+  ARM images are hidden: on an x86 PC they'd run in a software emulator, far too slowly.
+- By default only stable releases in the three main variants are shown:
+
+  | Variant | Google apps | Play Store | `adb root` |
+  |---|---|---|---|
+  | Default (AOSP) | – | – | ✔ (userdebug build) |
+  | Google APIs | Play services | – | ✔ (userdebug build) |
+  | Google Play | Play services | ✔ | ✘ (production "user" build) |
+
+  **Show all variants & previews** also lists tablet, 16 KB page size, ATD, TV, Wear, automotive, betas and canaries.
+- **Install / Uninstall** run `android sdk install|remove` (or `sdkmanager` on older tools) with a live progress bar.
+  Uninstalling warns you if a virtual device still uses the image.
+
+## Virtual devices (Phase 1)
+
+- **New device…**: choose an installed Android version, a device model from `avdmanager list device`
+  (phones/tablets by default; TV/Wear/Automotive optional), a name, and the hardware
+  (RAM, VM heap, storage, SD card, CPU cores, GPU mode, orientation). The AVD is created with
+  `avdmanager create avd -n … -k … -d …`. Screen size and density come from the device model.
+- **Settings editor** for each AVD: everything above plus resolution, density and device frame (skin).
+  It edits the AVD's `config.ini` **safely**: unknown keys and comments are preserved, a timestamped
+  `config.ini.bak-…` backup is written before every save (the newest 10 are kept), and the file is replaced
+  atomically. Values are validated against this PC (RAM, CPU cores), and editing a running AVD is refused.
+- Changing the SD card size recreates `sdcard.img` with the emulator's `mksdcard` tool (after a warning,
+  because the old card's files are lost).
+- Custom skins: put skin folders into `<SDK>\skins` and pick them in the editor.
+
 ## Where things are stored
 
 | Path | Contents |
@@ -94,7 +126,7 @@ Output streams live into the log panel. Errors show a one-sentence message, and 
 ## Roadmap
 
 - [x] Phase 0: environment check & setup wizard
-- [ ] Phase 1: system images (install/uninstall), device profiles, AVD creation and settings editor
+- [x] Phase 1: system images (install/uninstall), device profiles, AVD creation and settings editor
 - [ ] Phase 2: launch (quick/cold boot)
 - [ ] Phase 3: multiple instances, ports, stop/shell, RAM warning
 - [ ] Phase 4: APK drag & drop (apk, split APKs, xapk)
