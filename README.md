@@ -181,6 +181,28 @@ When Android refuses an app, the `INSTALL_FAILED_…` code is explained in plain
 the APK) and which the device runs (`ro.product.cpu.abilist`), and says which one is missing. ARM translation is only
 in **Google APIs / Google Play** images (Android 11+), not in Default (AOSP) images. See the variant table above.
 
+## Snapshots and root (Phase 5)
+
+A **snapshot** is the complete state of the running device (memory, CPU, open apps, screen) saved to disk, so you can
+jump back to that exact moment in a few seconds. The **Snapshots** card on the Virtual devices page lists them with
+their thumbnail, date and size:
+
+- **Save snapshot**: give it a name (letters, digits, `.`, `_`, `-`). It takes about 15 s and roughly as much disk space
+  as the device's RAM. It runs `adb emu avd snapshot save NAME` through the emulator console.
+- **Load**: the running device jumps back to the snapshot (about 3 s). Everything since is lost. A snapshot only loads
+  with the same device settings, system image and emulator version it was saved with.
+- **Delete…**: works while the device runs (through the console) or is stopped (the folder is removed).
+- The **quick-boot state** (`default_boot`) is the snapshot the emulator saves automatically when it closes; it's
+  what *Launch* resumes from. You can delete it while the device is stopped (the next launch is then a cold boot).
+
+Snapshots live in `NAME.avd\snapshots\<name>\` (`snapshot.pb`, `ram.bin`, `textures.bin`, `hardware.ini`,
+`screenshot.png`).
+
+**Root access** runs `adb root` / `adb unroot`: the adb daemon inside Android restarts as the root user, so
+`adb shell` and the *Open shell* button get a `#` prompt. It's possible only on **Default and Google APIs** images
+(`userdebug` builds). **Google Play** images are `user` builds like a real phone, and the card says so instead. This
+doesn't root apps on the device (there is no `su` for apps).
+
 ## Where things are stored
 
 | Path | Contents |
@@ -215,6 +237,6 @@ Output streams live into the log panel. Errors show a one-sentence message, and 
 - [x] Phase 2: launch (quick/cold boot), boot progress via adb, friendly emulator errors
 - [x] Phase 3: multiple instances, ports, stop/shell, RAM warning
 - [x] Phase 4: APK drag & drop (apk, split APKs, xapk + OBB), install error explanations and retries
-- [ ] Phase 5: snapshots, root
+- [x] Phase 5: snapshots (save/load/delete, quick-boot state), adb root on Default/Google APIs images
 - [ ] Phase 6: screenshot/record, wipe/duplicate/rename, theme setting (incl. emulator window theme:
   `HKCU\Software\Android Open Source Project\Emulator\set\theme`, DWORD 0 = light, 1 = dark)
