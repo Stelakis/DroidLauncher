@@ -1,0 +1,119 @@
+<UserControl x:Class="DroidLauncher.App.Views.ImagesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:DroidLauncher.App.ViewModels"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:ImagesViewModel}">
+    <UserControl.Resources>
+        <Style x:Key="Badge" TargetType="Border">
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel>
+        <!-- Busy bar -->
+        <Border DockPanel.Dock="Bottom" Padding="24,8" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"
+                Background="{DynamicResource LayerFillColorDefaultBrush}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding CancelCommand}" Margin="12,0,0,0" />
+                <StackPanel>
+                    <TextBlock Text="{Binding BusyText}" TextTrimming="CharacterEllipsis" Margin="0,0,0,4" />
+                    <ProgressBar Height="4" Value="{Binding ProgressValue}" IsIndeterminate="{Binding ProgressIndeterminate}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Header -->
+        <StackPanel DockPanel.Dock="Top" Margin="24,20,24,8">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Refresh" Command="{Binding RefreshCommand}" IsEnabled="{Binding IsIdle}" Padding="12,5" />
+                <TextBlock Text="System images" FontSize="28" FontWeight="SemiBold" />
+            </DockPanel>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8"
+                       Text="Each image is one Android version. Only x86_64 images are listed: they run at near-native speed with hardware acceleration, while ARM images would be emulated in software and be far too slow." />
+            <Border Style="{StaticResource Card}" Padding="12,8">
+                <StackPanel>
+                    <TextBlock TextWrapping="Wrap">
+                        <Run FontWeight="SemiBold" Text="Default (AOSP)" /><Run Text=": plain Android, no Google apps. Root with adb root ✔" />
+                    </TextBlock>
+                    <TextBlock TextWrapping="Wrap">
+                        <Run FontWeight="SemiBold" Text="Google APIs" /><Run Text=": adds Google Play services (Maps, sign-in, …) but no Play Store. Root with adb root ✔" />
+                    </TextBlock>
+                    <TextBlock TextWrapping="Wrap">
+                        <Run FontWeight="SemiBold" Text="Google Play" /><Run Text=": includes the Play Store, like a retail phone. It is a production build, so adb root is NOT possible ✘" />
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <CheckBox Content="Show all variants &amp; previews (tablet, 16 KB pages, ATD, TV, Wear, beta, canary…)"
+                          IsChecked="{Binding ShowAllVariants}" Margin="0,0,16,0" />
+                <CheckBox Content="Installed only" IsChecked="{Binding InstalledOnly}" Margin="0,0,16,0" />
+                <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" Opacity="0.7" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Image list, grouped by Android version -->
+        <ListView ItemsSource="{Binding View}" Margin="24,0,24,8" IsEnabled="{Binding IsIdle}"
+                  VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel">
+            <ListView.GroupStyle>
+                <GroupStyle>
+                    <GroupStyle.HeaderTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" Margin="4,14,0,4" />
+                        </DataTemplate>
+                    </GroupStyle.HeaderTemplate>
+                </GroupStyle>
+            </ListView.GroupStyle>
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:ImageRow}">
+                    <Grid Margin="0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="360" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="80" />
+                            <ColumnDefinition Width="120" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Variant}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding PackageId}" FontSize="11" Opacity="0.6" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <Border Style="{StaticResource Badge}" Background="#2E7D32"
+                                    Visibility="{Binding HasPlayStore, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="▶ Play Store" Foreground="White" FontSize="12" />
+                            </Border>
+                            <Border Style="{StaticResource Badge}" Background="#5C6BC0"
+                                    Visibility="{Binding SupportsRoot, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="# adb root" Foreground="White" FontSize="12" />
+                            </Border>
+                            <Border Style="{StaticResource Badge}" Background="#3A7BD5"
+                                    Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="✔ Installed" Foreground="White" FontSize="12" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Text="{Binding Version, StringFormat=rev {0}}" VerticalAlignment="Center" Opacity="0.7" />
+                        <Grid Grid.Column="3">
+                            <Button Content="Install" HorizontalAlignment="Stretch" Style="{DynamicResource AccentButtonStyle}"
+                                    Command="{Binding DataContext.InstallCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                    CommandParameter="{Binding}"
+                                    Visibility="{Binding IsInstalled, Converter={StaticResource InverseBoolToVis}}" />
+                            <Button Content="Uninstall" HorizontalAlignment="Stretch"
+                                    Command="{Binding DataContext.UninstallCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                    CommandParameter="{Binding}"
+                                    Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVis}}" />
+                        </Grid>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+    </DockPanel>
+</UserControl>
