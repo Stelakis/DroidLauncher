@@ -3,8 +3,8 @@
 A Windows desktop manager and launcher for the **official Android Emulator**. It is a friendly front end for
 Google's own SDK tools (`sdkmanager`, `avdmanager`, `emulator.exe`, `adb`). It does **not** contain an emulator of its own.
 
-> Status: **Phase 3** (setup wizard, system images, virtual devices, launching, running several emulators).
-> Next phases add APK drag & drop, snapshots and root. See the roadmap below.
+> Status: **Phase 4** (setup wizard, system images, virtual devices, launching, running several emulators,
+> installing apps by drag & drop). Next phases add snapshots and root. See the roadmap below.
 
 ![Setup page](docs/screenshots/01-setup-fresh.png)
 
@@ -137,6 +137,32 @@ dotnet test
   compares the device's RAM + ~1.5 GB emulator overhead (measured: a 2 GB Pixel 7 used 3.4 GB) with the free RAM,
   and warns you if it's tight or not enough. You can still launch anyway.
 
+## Installing apps (Phase 4)
+
+Drag files onto the **Virtual devices** page, either onto a device in the list or anywhere on the page. You can
+also click **Install APK…** on a running device. An overlay tells you where the files will go, or why they can't be
+installed (no device running, still booting, not an app file). Dropping anywhere on the page installs on the
+selected device if it runs, otherwise on the only running device.
+
+| You drop | What happens |
+|---|---|
+| one `.apk` | `adb install -r app.apk` (`-r` = update if already installed, keeping its data) |
+| several `.apk` parts of one app (`base.apk`, `split_config.*.apk`, …) or a folder of them | `adb install-multiple -r …`: all parts in one step. Of the CPU-specific parts (`config.arm64_v8a`, `config.x86_64`, …) only the best one for the emulator (`ro.product.cpu.abilist`) is sent |
+| several unrelated `.apk` files | DroidLauncher asks whether they're one split app or separate apps |
+| `.xapk` | unpacked to a temp folder, APK(s) from its `manifest.json` installed as above, `.obb` game data copied with `adb push` to `/sdcard/Android/obb/<package>/`, temp folder deleted |
+
+When Android refuses an app, the `INSTALL_FAILED_…` code is explained in plain words. If there's a fix, you're asked first:
+
+| Code | Offered fix |
+|---|---|
+| `VERSION_DOWNGRADE` (newer version installed) | reinstall with `-d` |
+| `UPDATE_INCOMPATIBLE` (signed with another key) | uninstall the installed copy first (its data is lost) |
+| `TEST_ONLY` (debug build) | reinstall with `-t` |
+| `DEPRECATED_SDK_VERSION` (very old app on Android 14+) | `--bypass-low-target-sdk-block` |
+| `NO_MATCHING_ABIS`, `OLDER_SDK`, `INSUFFICIENT_STORAGE`, `MISSING_SPLIT`, parse errors | explanation only |
+
+ARM-only apps: x86_64 system images of Android 11+ translate ARM code, so most apps from phones work. Older images can't run them.
+
 ## Where things are stored
 
 | Path | Contents |
@@ -155,6 +181,7 @@ src/DroidLauncher.Core   ← all SDK logic, no UI (testable)
   Images/ Avd/  system images, avdmanager, config.ini editing
   Emulator/   EmulatorService (launch + boot tracking), EmulatorPorts, EmulatorErrorTranslator
   Adb/        AdbService
+  Apps/       InstallPlanner (apk/split/xapk), AppInstaller, InstallErrors
   Logging/ Errors/ Settings/
 src/DroidLauncher.App    ← WPF, MVVM (CommunityToolkit.Mvvm), DI
 tests/DroidLauncher.Core.Tests ← parser + real-process tests
@@ -169,6 +196,6 @@ Output streams live into the log panel. Errors show a one-sentence message, and 
 - [x] Phase 1: system images (install/uninstall), device profiles, AVD creation and settings editor
 - [x] Phase 2: launch (quick/cold boot), boot progress via adb, friendly emulator errors
 - [x] Phase 3: multiple instances, ports, stop/shell, RAM warning
-- [ ] Phase 4: APK drag & drop (apk, split APKs, xapk)
+- [x] Phase 4: APK drag & drop (apk, split APKs, xapk + OBB), install error explanations and retries
 - [ ] Phase 5: snapshots, root
 - [ ] Phase 6: screenshot/record, wipe/duplicate/rename, theme setting

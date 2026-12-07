@@ -18,6 +18,8 @@ public interface IDialogService
     /// <summary>Shows the Android SDK Terms (new Android CLI). True = "I agree".</summary>
     bool ShowSdkTerms();
     string? PickFolder(string title, string? initialDirectory = null);
+    /// <summary>Multi-select file picker; empty if cancelled. <paramref name="filter"/> like "APK files|*.apk;*.xapk".</summary>
+    IReadOnlyList<string> PickFiles(string title, string filter);
 }
 
 public sealed class DialogService : IDialogService
@@ -59,6 +61,12 @@ public sealed class DialogService : IDialogService
         var dialog = new OpenFolderDialog { Title = title };
         if (initialDirectory is not null && System.IO.Directory.Exists(initialDirectory)) dialog.InitialDirectory = initialDirectory;
         return dialog.ShowDialog(Owner) == true ? dialog.FolderName : null;
+    });
+
+    public IReadOnlyList<string> PickFiles(string title, string filter) => OnUi(() =>
+    {
+        var dialog = new OpenFileDialog { Title = title, Filter = filter, Multiselect = true };
+        return dialog.ShowDialog(Owner) == true ? dialog.FileNames : (IReadOnlyList<string>)[];
     });
 
     // Dialogs must be shown on the UI thread; this makes the service safe to call from anywhere.

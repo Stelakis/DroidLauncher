@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
+using DroidLauncher.Core.Apps;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -78,6 +80,7 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
     private readonly SystemImageService _images;
     private readonly SdkEnvironment _env;
     private readonly EmulatorService _emulators;
+    private readonly AppInstaller _installer;
     private IReadOnlyList<DeviceProfile> _allDevices = [];
     private bool _nameEditedByUser;
 
@@ -101,8 +104,9 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
     [ObservableProperty] private AvdSettingsEditor? _newSettings;
 
     public DevicesViewModel(AppLog log, IDialogService dialogs, AvdRepository repo, AvdManagerService avdManager,
-        SystemImageService images, SdkEnvironment env, EmulatorService emulators) : base(log, dialogs)
+        SystemImageService images, SdkEnvironment env, EmulatorService emulators, AppInstaller installer) : base(log, dialogs)
     {
+        _installer = installer;
         _repo = repo;
         _avdManager = avdManager;
         _images = images;
@@ -247,6 +251,160 @@ public sealed partial class DevicesViewModel : BusyViewModel, IActivatable
             Log.Error("Opening the shell failed", ex);
             Dialogs.ShowError(ErrorTranslator.ToUserMessage(ex));
         }
+    }
+
+    // ───────────── Install apps (Phase 4) ─────────────
+
+    [RelayCommand]
+    private Task InstallApkAsync(AvdRow? row)
+    {
+        var files = Dialogs.PickFiles("Install apps", "Android apps (*.apk, *.xapk)|*.apk;*.xapk|All files|*.*");
+        return files.Count == 0 ? Task.CompletedTask : InstallFilesAsync(files, row ?? Selected);
+    }
+
+    /// <summary>
+    /// Which device dropped files go to: the device they were dropped on; otherwise the selected device if it runs;
+    /// otherwise the only running device. Returns null and a reason when there's no usable target.
+    /// </summary>
+    private AvdRow? ResolveInstallTarget(AvdRow? droppedOn, out string? problem)
+    {
+        problem = null;
+        var running = Avds.Where(r => r.IsOn).ToList();
+        var target = droppedOn ?? (Selected is { IsOn: true } ? Selected : running.Count == 1 ? running[0] : null);
+        if (target is null)
+            problem = running.Count == 0
+                ? "No virtual device is running. Launch one first, then drop the app again."
+                : "Several devices are running. Drop the file onto the device in the list you want to install it on.";
+        else if (!target.IsOn)
+            problem = $"\"{target.Title}\" isn't running. Launch it first, then drop the app again.";
+        else if (target.State != RowState.Running)
+            problem = $"\"{target.Title}\" is still starting. Wait until it shows Running, then try again.";
+        else if (target.Serial is null)
+            problem = $"\"{target.Title}\" can't be reached through adb yet. Wait a few seconds and try again.";
+        return problem is null ? target : null;
+    }
+
+    /// <summary>Text for the drop overlay while files are dragged over the page.</summary>
+    public (string Text, bool CanDrop) DropHint(AvdRow? droppedOn, IReadOnlyList<string> paths)
+    {
+        if (IsBusy) return ("Please wait until the current task has finished.", false);
+        if (!ExpandDropped(paths).Any(InstallPlanner.IsSupported))
+            return ("Only Android apps can be installed here: .apk files (also several parts of one split app), or .xapk files.", false);
+        var target = ResolveInstallTarget(droppedOn, out var problem);
+        return target is null ? (problem!, false) : ($"Drop to install on {target.Title}", true);
+    }
+
+    /// <summary>A dropped folder counts as the .apk/.xapk files directly inside it (a folder of split APKs).</summary>
+    private static List<string> ExpandDropped(IEnumerable<string> paths) =>
+        paths.SelectMany(p => Directory.Exists(p)
+                ? Directory.EnumerateFiles(p).Where(InstallPlanner.IsSupported)
+                : [p])
+            .ToList();
+
+    public async Task InstallFilesAsync(IReadOnlyList<string> paths, AvdRow? droppedOn)
+    {
+        var files = ExpandDropped(paths);
+        var unsupported = files.Where(f => !InstallPlanner.IsSupported(f)).Select(f => Path.GetFileName(f)).ToList();
+        var apks = files.Where(f => Path.GetExtension(f).Equals(".apk", StringComparison.OrdinalIgnoreCase)).ToList();
+        var xapks = files.Where(f => Path.GetExtension(f).Equals(".xapk", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (apks.Count + xapks.Count == 0)
+        {
+            Dialogs.ShowError("Only .apk and .xapk files can be installed." + (unsupported.Count > 0 ? $"\n\nNot an app: {string.Join(", ", unsupported)}" : ""));
+            return;
+        }
+
+        var target = ResolveInstallTarget(droppedOn, out var problem);
+        if (target is null) { Dialogs.ShowError(problem!); return; }
+        var serial = target.Serial!;
+
+        var asSplit = InstallPlanner.Classify(apks) switch
+        {
+            ApkGrouping.SplitSet => true,
+            ApkGrouping.Ambiguous => Dialogs.Confirm("Split APK?",
+                $"You dropped {apks.Count} .apk files:\n\n{string.Join("\n", apks.Select(a => "• " + Path.GetFileName(a)))}\n\n" +
+                "Are they parts of ONE app (a split APK)?\n\nYes: install them together as one app.\nNo: install each file as a separate app."),
+            _ => false,
+        };
+
+        await RunBusyAsync($"Installing on {target.Title}…", async (ct, progress) =>
+        {
+            var temp = AppInstaller.NewTempFolder();
+            var outcomes = new List<InstallOutcome>();
+            var unreadable = new List<string>();
+            try
+            {
+                var jobs = InstallPlanner.PlanApks(apks, asSplit).ToList();
+                foreach (var x in xapks)
+                {
+                    try
+                    {
+                        var dir = Path.Combine(temp, Path.GetFileNameWithoutExtension(x));
+                        jobs.Add(await Task.Run(() => InstallPlanner.PlanXapk(x, dir, s => progress.Report(new(null, s)), ct), ct));
+                    }
+                    catch (DroidLauncherException ex)
+                    {
+                        Log.Warn($"{ex.UserMessage} ({ex.Message})");
+                        unreadable.Add(ex.UserMessage);
+                    }
+                }
+
+                foreach (var job in jobs)
+                {
+                    var outcome = await _installer.InstallAsync(serial, job, InstallRetry.None, progress, ct);
+                    outcomes.Add(await RetryIfWantedAsync(serial, outcome, progress, ct));
+                }
+            }
+            finally
+            {
+                _installer.Cleanup(temp);
+            }
+            ShowInstallSummary(target, outcomes, unreadable, unsupported);
+        });
+    }
+
+    /// <summary>When Android's refusal has a known fix (downgrade, uninstall first, …), ask and try again.</summary>
+    private async Task<InstallOutcome> RetryIfWantedAsync(string serial, InstallOutcome outcome,
+        IProgress<OperationProgress> progress, CancellationToken ct)
+    {
+        for (int round = 0; round < 3 && outcome.Failure is { Retry: not InstallRetry.None } f; round++)
+        {
+            if (!Dialogs.Confirm("Install problem", $"{outcome.Job.Title}\n\n{f.UserMessage}\n\n{f.RetryQuestion}")) break;
+
+            if (f.Retry == InstallRetry.UninstallFirst)
+            {
+                var package = f.PackageName ?? outcome.Job.PackageName;
+                if (package is null) break;
+                progress.Report(new(null, $"Uninstalling {package}…"));
+                if (!await _installer.UninstallAsync(serial, package, ct))
+                    return outcome with { Failure = f with { UserMessage = f.UserMessage + " Uninstalling the installed copy failed as well.", Retry = InstallRetry.None } };
+                outcome = await _installer.InstallAsync(serial, outcome.Job, InstallRetry.None, progress, ct);
+            }
+            else
+            {
+                outcome = await _installer.InstallAsync(serial, outcome.Job, f.Retry, progress, ct);
+            }
+        }
+        return outcome;
+    }
+
+    private void ShowInstallSummary(AvdRow target, List<InstallOutcome> outcomes, List<string> unreadable, List<string> unsupported)
+    {
+        var ok = outcomes.Where(o => o.Success).ToList();
+        var failed = outcomes.Where(o => !o.Success).ToList();
+        if (failed.Count == 0 && unreadable.Count == 0 && unsupported.Count == 0 && ok.Count == 1)
+        {
+            var obb = ok[0].Job.Obbs.Count > 0 ? " Its game data was copied too." : "";
+            Dialogs.ShowInfo($"\"{ok[0].Job.Title}\" was installed on {target.Title}.{obb}\n\nYou'll find it in the app drawer (swipe up on the home screen).");
+            return;
+        }
+
+        var lines = new List<string>();
+        lines.AddRange(ok.Select(o => $"✔ {o.Job.Title}"));
+        lines.AddRange(failed.Select(o => $"✘ {o.Job.Title}: {o.Failure!.UserMessage}"));
+        lines.AddRange(unreadable.Select(u => $"✘ {u}"));
+        if (unsupported.Count > 0) lines.Add($"Skipped (not .apk/.xapk): {string.Join(", ", unsupported)}");
+        var text = $"Installed {ok.Count} of {outcomes.Count + unreadable.Count} on {target.Title}:\n\n{string.Join("\n\n", lines)}";
+        if (ok.Count == 0) Dialogs.ShowError(text); else Dialogs.ShowInfo(text);
     }
 
     /// <summary>Comes from a background thread: hop to the UI thread before touching bound properties.</summary>

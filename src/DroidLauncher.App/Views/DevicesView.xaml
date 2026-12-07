@@ -7,7 +7,8 @@
              xmlns:views="clr-namespace:DroidLauncher.App.Views"
              xmlns:images="clr-namespace:DroidLauncher.Core.Images;assembly=DroidLauncher.Core"
              xmlns:avd="clr-namespace:DroidLauncher.Core.Avd;assembly=DroidLauncher.Core"
-             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:DevicesViewModel}">
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:DevicesViewModel}"
+             AllowDrop="True" DragEnter="OnDragOver" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop">
     <UserControl.Resources>
         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Margin" Value="0,0,8,0" />
@@ -19,6 +20,8 @@
         </Style>
     </UserControl.Resources>
 
+    <!-- Transparent (not null) background: empty areas must be hit-testable to accept dropped files. -->
+    <Grid Background="Transparent">
     <DockPanel>
         <!-- Busy bar -->
         <Border DockPanel.Dock="Bottom" Padding="24,8" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"
@@ -112,6 +115,9 @@
                                 <Run Text="{Binding Selected.Serial, Mode=OneWay, StringFormat='  ·  adb serial: {0}'}" />
                                 <Run Text="{Binding Selected.MemoryText, Mode=OneWay, StringFormat='  ·  {0}'}" />
                             </TextBlock>
+                            <TextBlock Style="{StaticResource Hint}" FontSize="12" Margin="0,4,0,0"
+                                       Visibility="{Binding Selected.CanShell, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}"
+                                       Text="Tip: drag .apk or .xapk files onto this page to install them on this device." />
                             <StackPanel Style="{StaticResource ButtonRow}">
                                 <!-- Off: Launch / Cold boot -->
                                 <StackPanel Orientation="Horizontal" Visibility="{Binding Selected.CanLaunch, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
@@ -138,6 +144,13 @@
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="&#xE756;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0" />
                                             <TextBlock Text="Open shell" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding InstallApkCommand}" CommandParameter="{Binding Selected}" IsEnabled="{Binding Selected.CanShell}"
+                                            ToolTip="Install .apk or .xapk files. You can also drag them onto this page or onto a device in the list.">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <TextBlock Text="Install APK…" />
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
@@ -217,4 +230,18 @@
             </ScrollViewer>
         </Grid>
     </DockPanel>
+
+        <!-- Shown while files are dragged over the page. IsHitTestVisible=False so the list underneath still
+             tells us which device the cursor is over. -->
+        <Border x:Name="DropOverlay" Visibility="Collapsed" IsHitTestVisible="False" Margin="16" CornerRadius="8"
+                Background="#C0202020" BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" BorderThickness="2">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520">
+                <TextBlock Text="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="40"
+                           HorizontalAlignment="Center" Foreground="White" Margin="0,0,0,12" />
+                <TextBlock x:Name="DropText" FontSize="18" Foreground="White" TextWrapping="Wrap" TextAlignment="Center" />
+                <TextBlock Text=".apk  ·  split APKs (several .apk files or a folder)  ·  .xapk" Foreground="#CCFFFFFF"
+                           HorizontalAlignment="Center" Margin="0,8,0,0" />
+            </StackPanel>
+        </Border>
+    </Grid>
 </UserControl>
