@@ -5,6 +5,7 @@ using DroidLauncher.Core.Errors;
 using DroidLauncher.Core.Logging;
 using DroidLauncher.Core.Processes;
 using DroidLauncher.Core.Sdk;
+using DroidLauncher.Core.Settings;
 
 namespace DroidLauncher.Core.Emulator;
 
@@ -31,8 +32,11 @@ public sealed class EmulatorService
     private readonly AdbService _adb;
     private readonly ConcurrentDictionary<string, EmulatorSession> _sessions = new(StringComparer.OrdinalIgnoreCase);
 
-    public EmulatorService(AppLog log, ProcessRunner runner, SdkEnvironment env, AvdRepository repo, AdbService adb)
+    private readonly SettingsStore? _settings;
+
+    public EmulatorService(AppLog log, ProcessRunner runner, SdkEnvironment env, AvdRepository repo, AdbService adb, SettingsStore? settings = null)
     {
+        _settings = settings;
         _log = log;
         _runner = runner;
         _env = env;
@@ -63,7 +67,10 @@ public sealed class EmulatorService
         var options = _env.CreateOptions("emulator");
         options.OnLine = session.AddOutput;
 
-        _log.Info($"Launching \"{avd.Title}\" ({(mode == BootMode.Cold ? "cold boot" : "quick boot")}) on port {port}, adb serial {session.Serial}");
+        if (_settings is not null) EmulatorWindowTheme.ApplyBeforeLaunch(EmulatorWindowTheme.Parse(_settings.Settings.EmulatorTheme), _log);
+
+        var modeText = mode switch { BootMode.Cold => "cold boot", BootMode.WipeData => "wipe data + cold boot", _ => "quick boot" };
+        _log.Info($"Launching \"{avd.Title}\" ({modeText}) on port {port}, adb serial {session.Serial}");
         session.Process = _runner.StartDetached(_env.EmulatorPath, args, options);
         _sessions[avd.Name] = session;
         SessionChanged?.Invoke(session);
@@ -78,12 +85,15 @@ public sealed class EmulatorService
     ///   -no-metrics        don't send usage statistics to Google
     ///   -no-snapshot-load  (cold boot only) ignore the saved "quickboot" state and start Android from scratch.
     ///                      The state is still saved on exit, so the next quick boot is fast again.
+    ///   -wipe-data         (wipe only) reset the user data partition to the system image's factory state:
+    ///                      all apps, accounts and files are removed. Implies a full boot.
     /// Everything else (RAM, cores, GPU mode, …) comes from the AVD's config.ini.
     /// </summary>
     internal static string[] BuildArgs(string avdName, int port, BootMode mode)
     {
         var args = new List<string> { "-avd", avdName, "-port", port.ToString(), "-no-metrics" };
         if (mode == BootMode.Cold) args.Add("-no-snapshot-load");
+        if (mode == BootMode.WipeData) args.Add("-wipe-data");
         return [.. args];
     }
 

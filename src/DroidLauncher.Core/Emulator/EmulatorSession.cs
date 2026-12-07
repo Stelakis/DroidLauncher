@@ -8,6 +8,8 @@ public enum BootMode
     Quick,
     /// <summary>Full Android boot, like turning a phone on (a minute or more).</summary>
     Cold,
+    /// <summary>Factory reset: -wipe-data resets the user data partition, then a full boot.</summary>
+    WipeData,
 }
 
 public enum EmulatorState
