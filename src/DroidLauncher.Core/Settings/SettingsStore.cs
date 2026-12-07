@@ -14,8 +14,16 @@ public sealed class AppSettings
     /// no longer asks for each license, so DroidLauncher asks once itself before installing anything.
     /// </summary>
     public DateTime? SdkTermsAcceptedUtc { get; set; }
-    /// <summary>"System", "Light" or "Dark".</summary>
+    /// <summary>DroidLauncher's own look: "System" (follow Windows), "Light" or "Dark".</summary>
     public string Theme { get; set; } = "System";
+    /// <summary>The emulator's window and Extended Controls: "LeaveAsIs", "FollowWindows", "Light" or "Dark".</summary>
+    public string EmulatorTheme { get; set; } = nameof(EmulatorThemeChoice.LeaveAsIs);
+    /// <summary>Where screenshots and recordings go; null = Pictures\DroidLauncher.</summary>
+    public string? CaptureFolder { get; set; }
+
+    public static readonly string[] AppThemes = ["System", "Light", "Dark"];
+    public static string NormalizeTheme(string? theme) =>
+        AppThemes.FirstOrDefault(t => t.Equals(theme, StringComparison.OrdinalIgnoreCase)) ?? "System";
 }
 
 /// <summary>
