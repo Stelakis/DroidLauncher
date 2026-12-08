@@ -2,3 +2,6 @@
 *.cs text eol=crlf
 *.xaml text eol=crlf
 *.csproj text eol=crlf
+*.pdf binary
+*.png binary
+*.ico binary
