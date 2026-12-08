@@ -18,11 +18,16 @@ dotnet publish $project -c Release -r win-x64 --self-contained `
     -p:DebugType=none -o "$root\dist"
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
 
+$iss = "$root\installer\DroidLauncher.iss"
+if (-not $NoInstaller -and -not (Test-Path $iss)) {
+    Write-Warning "No installer script ($iss); building only the portable exe."
+    $NoInstaller = $true
+}
 if (-not $NoInstaller) {
     $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
         Where-Object { Test-Path $_ } | Select-Object -First 1
     if (-not $iscc) { throw "Inno Setup 6 not found. Install it with: winget install JRSoftware.InnoSetup (or run with -NoInstaller)" }
-    & $iscc /Q "/DAppVersion=$version" "$root\installer\DroidLauncher.iss"
+    & $iscc /Q "/DAppVersion=$version" $iss
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
 }
 

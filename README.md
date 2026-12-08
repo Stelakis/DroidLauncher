@@ -57,7 +57,7 @@ This creates two files in `dist\`:
 | `DroidLauncher.exe` | Portable version: one self-contained file with the .NET runtime inside. Copy it anywhere and run it. |
 
 Neither needs .NET installed. The first start takes a few seconds longer, because the exe unpacks WPF's native
-libraries to a cache folder. The installer script is `installer/DroidLauncher.iss` (Inno Setup 6). The version comes
+libraries to a cache folder. The installer is built with Inno Setup 6. The version comes
 from `<Version>` in `DroidLauncher.App.csproj`. The icon is `src/DroidLauncher.App/Assets/app.ico` (16â€“256 px).
 
 Silent install (for scripts): `DroidLauncher-Setup-<version>.exe /VERYSILENT /CURRENTUSER`.
