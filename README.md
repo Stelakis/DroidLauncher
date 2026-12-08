@@ -3,9 +3,6 @@
 A Windows desktop manager and launcher for the **official Android Emulator**. It is a friendly front end for
 Google's own SDK tools (`sdkmanager`, `avdmanager`, `emulator.exe`, `adb`). It does **not** contain an emulator of its own.
 
-> Status: **Phase 4** (setup wizard, system images, virtual devices, launching, running several emulators,
-> installing apps by drag & drop). Next phases add snapshots and root. See the roadmap below.
-
 ![Setup page](docs/screenshots/01-setup-fresh.png)
 
 ## Requirements
@@ -35,32 +32,13 @@ asks for confirmation first, and Windows then shows its own administrator prompt
 ## Build & run
 
 ```powershell
-git clone https://github.com/<your-user>/DroidLauncher.git
+git clone https://github.com/Stelakis/DroidLauncher.git
 cd DroidLauncher
 dotnet build
 dotnet run --project src/DroidLauncher.App
 dotnet test
 ```
 
-### Installer and single .exe
-
-```powershell
-winget install JRSoftware.InnoSetup   # once: the installer compiler
-.\publish.ps1                         # or .\publish.ps1 -NoInstaller for just the exe
-```
-
-This creates two files in `dist\`:
-
-| File | What it is |
-|---|---|
-| `DroidLauncher-Setup-<version>.exe` | **The installer** (recommended for users). Lets you pick *Install for me only* (no admin rights, `%LOCALAPPDATA%\Programs\DroidLauncher`) or *for all users* (admin, `C:\Program Files\DroidLauncher`). Adds a Start menu shortcut, an optional desktop shortcut, an *Uninstall DroidLauncher* shortcut and an entry in Settings → Apps. Running the same Setup file again on a PC where DroidLauncher is installed asks: *Update / reinstall*, *Uninstall* or *Cancel*. Uninstalling asks whether to also delete DroidLauncher's settings and logs. Virtual devices, the SDK and screenshots are never touched. |
-| `DroidLauncher.exe` | Portable version: one self-contained file with the .NET runtime inside. Copy it anywhere and run it. |
-
-Neither needs .NET installed. The first start takes a few seconds longer, because the exe unpacks WPF's native
-libraries to a cache folder. The installer is built with Inno Setup 6. The version comes
-from `<Version>` in `DroidLauncher.App.csproj`. The icon is `src/DroidLauncher.App/Assets/app.ico` (16–256 px).
-
-Silent install (for scripts): `DroidLauncher-Setup-<version>.exe /VERYSILENT /CURRENTUSER`.
 
 ## Setup flow (Phase 0)
 
@@ -74,7 +52,7 @@ Silent install (for scripts): `DroidLauncher-Setup-<version>.exe /VERYSILENT /CU
    4. ask for your consent to the SDK licenses (see below),
    5. install `platform-tools` and `emulator` with a live progress bar.
 
-   The SDK must live in its **own folder** (for example `E:\Android\Sdk`), never a drive root like `E:\`:
+   The SDK must live in its **own folder** (for example `C:\Android\Sdk`), never a drive root like `C:\`:
    the tools scan everything inside the SDK folder and crash on protected folders such as `$RECYCLE.BIN`.
    If the SDK is at a drive root, the Setup page offers to move the SDK folders into a proper one.
 
